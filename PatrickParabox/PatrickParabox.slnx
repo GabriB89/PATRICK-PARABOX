@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="PatrickParabox/PatrickParabox.vcxproj" Id="2eca2a24-282d-4156-b00a-f601690c15e1" />
+</Solution>
