@@ -33,6 +33,8 @@ void gameLoop();
 void playerActions(bool lobby, char input);
 void pMovement(char movement);
 
+void playerEyes(char in);
+
 // VARIABILI GLOBALI //
 
 const int ScrCenterX = IMM2D_WIDTH / 2;
@@ -46,9 +48,13 @@ short frameTime = floor(1000 / frameRate);
 
 short bW, bH;
 
-short pLx = floor(lobbyX / 2), pLy = floor(lobbyY / 2), tileSz = 20;
+short pLx = floor(lobbyX / 2), pLy = floor(lobbyY / 2), tileSz = 80, pFrame = 0;
+short movX = 0, movY = 0;
+short pMapX = pLx, pMapY = pLy;
+short pSpeed = 8;
+short dir = -1;
 
-bool buffer = false;
+bool buffer = false, moving = false;
 
 Color
 
@@ -237,10 +243,13 @@ void gameLoop()
 	while (true)
 	{
 		char Input = LastKey();
+
+		pFrame += moving;
+
 		playerActions(true, Input);
 
 		Wait(frameTime);
-		Clear();
+		Clear(c4);
 	}
 }
 
@@ -271,17 +280,39 @@ void playerActions(bool lobby, char in)
 
 			pMovement('u');
 			break;
+
+		default:
+
+			pMovement(' ');
+			break;
 	}
 
-	DrawRectangle(tileSz * pLx, tileSz * pLy, 100, 100, c1);
+	if (moving && pFrame < pSpeed)
+	{
+		pLx += (tileSz * movX) / pSpeed;
+		pLy += (tileSz * movY) / pSpeed;
+	}
+
+	else
+	{
+		buffer = false;
+		moving = false;
+
+		movX = 0;
+		movY = 0;
+
+		pFrame = pFrame % pSpeed;
+	}
+
+	DrawRectangle(ScrCenterX + pLx - (tileSz / 2), ScrCenterY + pLy - (tileSz / 2), tileSz, tileSz, c2);
+	playerEyes(in);
 }
 
 void pMovement(char m)
 {
-	if (!buffer)
+	if (!buffer && m != ' ')
 	{
 		buffer = true;
-		short dir = 0, movX, movY;
 
 		movX = 0;
 		movY = 0;
@@ -308,14 +339,31 @@ void pMovement(char m)
 			dir = 0;
 			break;
 		}
-
+		
 		movX = cos(Radians(dir));
 		movY = sin(Radians(dir));
-
-		if (lobbyMap[pLx + movX][pLy + movY] != '1')
+		
+		if (lobbyMap[pMapX + movX][pMapY + movY] != '1')
 		{
-			pLx += movX;
-			pLy += movY;
+			moving = true;
+
+			pMapX += movX;
+			pMapY += movY;
 		}
 	}
+}
+
+void playerEyes(char in)
+{
+	short offx = cos(Radians(dir));
+	short offy = sin(Radians(dir));
+
+	if (dir < 0)
+	{
+		offx = 0;
+		offy = 0;
+	}
+
+	DrawRectangle(ScrCenterX + pLx - (tileSz / 2.5) + (6 * offx), ScrCenterY + pLy - (tileSz * 0.1) + (6 * offy), (tileSz * 0.8), (tileSz * 0.2), c4);
+	DrawRectangle(ScrCenterX + pLx - (tileSz * 0.2) + (6 * offx), ScrCenterY + pLy - (tileSz / 4) + (6 * offy), (tileSz * 0.4), (tileSz * 0.4), c2);
 }
