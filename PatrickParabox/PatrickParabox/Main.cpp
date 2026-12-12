@@ -18,29 +18,39 @@ void intro(bool instant);
 void introPlus(short offset, bool instant);
 void fadeIntro();
 
+void transition(short i);
+void fullTransition();
+
 void mainMenu();
+void pAction();
+short openMenu(short menu);
 void drawButton(short x, short y, string button);
 short checkInputButton();
 void globalBSize(Image b);
 
 void gameLobby();
+void startGame();
 
 void drawPerimeterMap(bool lobby);
 void drawMapObj(short map);
 
 void gameLoop();
 
-void playerActions(bool lobby, char input);
+void playerActions(bool control, bool lobby, char input);
 void pMovement(char movement);
+void checkTile();
+bool checkColl();
 
 void playerEyes(char in);
+
+void UIinputReq(string button, string txt, short border);
 
 // VARIABILI GLOBALI //
 
 const int ScrCenterX = IMM2D_WIDTH / 2;
 const int ScrCenterY = IMM2D_HEIGHT / 2;
 
-const short lobbyX = 15, lobbyY = 11;
+const short lobbyX = 13, lobbyY = 11;
 
 short colFade = 255;
 short frameRate = 30;
@@ -54,7 +64,12 @@ short pMapX = pLx, pMapY = pLy;
 short pSpeed = 8;
 short dir = -1;
 
-bool buffer = false, moving = false;
+bool buffer = false, moving = false, control = false, gameStart = false;
+
+short menu = 0;
+short records[10] = { 0 };
+short border = IMM2D_HEIGHT;
+short trSize = IMM2D_HEIGHT;
 
 Color
 
@@ -62,11 +77,15 @@ c1 = MakeColor(223, 248, 206),
 c2 = MakeColor(134, 192, 108),
 c3 = MakeColor(49, 105, 80),
 c4 = MakeColor(7, 24, 34),
-cAnim = MakeColor(colFade, colFade, colFade);
+cAnim = MakeColor(colFade, colFade, colFade),
+pColor = MakeColorHSB(324, 100, 75),
+pColor2 = MakeColorHSB(324, 100, 27);
+
 
 // MAPPE (MATRICI) //
 
 char lobbyMap[lobbyX][lobbyY];
+short objPos[2][4] = { 0 };
 
 void run()
 {
@@ -148,10 +167,12 @@ void mainMenu()
 	{
 		case 0:
 
+			control = true;
 			gameLobby();
 			break;
 
 		case 1:
+
 
 			break;
 
@@ -233,7 +254,11 @@ void drawMapObj(short map)
 	{
 		case 0:
 
-			lobbyMap[(lobbyX / 2)][(lobbyY / 2)] = 0;
+			lobbyMap[(lobbyX / 2)][(lobbyY / 2)] = '0';
+			lobbyMap[2][1] = 'L';
+			lobbyMap[lobbyX - 3][1] = 'C';
+			lobbyMap[lobbyX / 2][1] = 'S';
+
 			break;
 	}
 }
@@ -242,21 +267,26 @@ void gameLoop()
 {
 	while (true)
 	{
+		if (gameStart)
+			break;
+
 		char Input = LastKey();
-
 		pFrame += moving;
-
-		playerActions(true, Input);
+		playerActions(control, true, Input);
 
 		Wait(frameTime);
 		Clear(c4);
-	}
+	}	
+
+	startGame();
 }
 
-void playerActions(bool lobby, char in)
+void playerActions(bool c, bool lobby, char in)
 {
-	switch (in)
+	if (control)
 	{
+		switch (in)
+		{
 		case 'W':
 		case 'w':
 
@@ -281,31 +311,65 @@ void playerActions(bool lobby, char in)
 			pMovement('u');
 			break;
 
+		case 'E':
+		case 'e':
+
+			pAction();
+			break;
+
 		default:
 
 			pMovement(' ');
 			break;
+		}
+
+		if (moving && pFrame < pSpeed)
+		{
+			pLx += (tileSz * movX) / pSpeed;
+			pLy += (tileSz * movY) / pSpeed;
+		}
+
+		else
+		{
+			buffer = false;
+			moving = false;
+
+			movX = 0;
+			movY = 0;
+
+			pFrame = pFrame % pSpeed;
+		}
+
+		if (in == Esc)
+		{
+			menu = 0;
+			control = true;
+		}
+
+		switch (menu)
+		{
+		case 1:
+
+			DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c1);
+			break;
+
+		case 2:
+
+			DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c1);
+			break;
+
+		default:
+
+			break;
+		}
 	}
 
-	if (moving && pFrame < pSpeed)
-	{
-		pLx += (tileSz * movX) / pSpeed;
-		pLy += (tileSz * movY) / pSpeed;
-	}
-
-	else
-	{
-		buffer = false;
-		moving = false;
-
-		movX = 0;
-		movY = 0;
-
-		pFrame = pFrame % pSpeed;
-	}
-
-	DrawRectangle(ScrCenterX + pLx - (tileSz / 2), ScrCenterY + pLy - (tileSz / 2), tileSz, tileSz, c2);
+	DrawRectangle(ScrCenterX + pLx - (tileSz / 2), ScrCenterY + pLy - (tileSz / 2), tileSz, tileSz, pColor);
 	playerEyes(in);
+
+	int temp1 = (pMapX * 10) + pMapY;
+	string temp2 = to_string(temp1);
+	DrawString(0, 0, temp2.c_str(), "Arial", 100, c1);
 }
 
 void pMovement(char m)
@@ -342,8 +406,8 @@ void pMovement(char m)
 		
 		movX = cos(Radians(dir));
 		movY = sin(Radians(dir));
-		
-		if (lobbyMap[pMapX + movX][pMapY + movY] != '1')
+
+		if (!checkColl())
 		{
 			moving = true;
 
@@ -351,6 +415,14 @@ void pMovement(char m)
 			pMapY += movY;
 		}
 	}
+
+	checkTile();
+}
+
+bool checkColl()
+{
+	bool wall = (lobbyMap[pMapX + movX][pMapY + movY] == '1') ? true : false;
+	return wall;
 }
 
 void playerEyes(char in)
@@ -364,6 +436,97 @@ void playerEyes(char in)
 		offy = 0;
 	}
 
-	DrawRectangle(ScrCenterX + pLx - (tileSz / 2.5) + (6 * offx), ScrCenterY + pLy - (tileSz * 0.1) + (6 * offy), (tileSz * 0.8), (tileSz * 0.2), c4);
-	DrawRectangle(ScrCenterX + pLx - (tileSz * 0.2) + (6 * offx), ScrCenterY + pLy - (tileSz / 4) + (6 * offy), (tileSz * 0.4), (tileSz * 0.4), c2);
+	DrawRectangle(ScrCenterX + pLx - (tileSz / 2.5) + (5 * offx), ScrCenterY + pLy - (tileSz * 0.1) + (5 * offy), (tileSz * 0.8), (tileSz * 0.2), pColor2);
+	DrawRectangle(ScrCenterX + pLx - (tileSz * 0.2) + (5 * offx), ScrCenterY + pLy - (tileSz / 4) + (5 * offy), (tileSz * 0.4), (tileSz * 0.4), pColor);
+}
+
+void checkTile()
+{
+	if (lobbyMap[pMapX][pMapY] == 'L')
+	{
+		UIinputReq("E", "Open Leaderboards", 200);
+	}
+
+	else if (lobbyMap[pMapX][pMapY] == 'C')
+	{
+		UIinputReq("E", "Open Credits", 200);
+	}
+
+	else if (lobbyMap[pMapX][pMapY] == 'S')
+	{
+		UIinputReq("E", "Start Game", 200);
+	}
+}
+
+void UIinputReq(string button, string txt, short b)
+{
+	DrawRectangle(b, IMM2D_HEIGHT - b, IMM2D_WIDTH - (2 * b), (0.75 * b), c3);
+	DrawRectangle(b + (0.1 * b), IMM2D_HEIGHT - b + (0.1 * b), (0.55 * b), (0.55 * b), 0U, c1);
+
+	DrawString(b + (0.025 * b), IMM2D_HEIGHT - b, button.c_str(), "Courier", (b / 2), c1);
+	DrawString((1.7 * b), IMM2D_HEIGHT - (0.8 * b), txt.c_str(), "Courier", (b / 6), c1);
+}
+
+void pAction()
+{
+	if (lobbyMap[pMapX][pMapY] == 'L')
+	{
+		menu = openMenu(1);
+	}
+
+	else if (lobbyMap[pMapX][pMapY] == 'C')
+	{
+		menu = openMenu(2);
+	}
+
+	else if (lobbyMap[pMapX][pMapY] == 'S')
+	{
+		gameStart = true;
+	}
+}
+
+short openMenu(short m)
+{
+	control = false;
+	return m;
+}
+
+void startGame()
+{
+	fullTransition();
+}
+
+void transition(short i)
+{
+	DrawLine(0, 0, IMM2D_WIDTH, 0, abs(trSize - i), c3);
+	DrawLine(0, IMM2D_HEIGHT, IMM2D_WIDTH, IMM2D_HEIGHT, abs(trSize - i), c3);
+	DrawLine(0, 0, 0, IMM2D_HEIGHT, abs(trSize - i), c3);
+	DrawLine(IMM2D_WIDTH, 0, IMM2D_WIDTH, IMM2D_HEIGHT, abs(trSize - i), c3);
+
+	Wait(frameTime);
+}
+
+void fullTransition()
+{
+	control = false;
+
+	while (border > 0)
+	{
+		border -= 50;
+		transition(border);
+	}
+
+	Clear(c3);
+	Wait(500);
+	
+	while (border < IMM2D_HEIGHT)
+	{
+		border += 50;
+		transition(border);
+		Clear(c4);
+	}
+
+	border = IMM2D_HEIGHT;
+	trSize = IMM2D_HEIGHT;
+	control = true;
 }
