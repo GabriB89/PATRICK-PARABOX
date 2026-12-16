@@ -527,7 +527,7 @@ void startGame()
 
 		drawMap(7, 7);
 		playerActions(control, Input);
-		
+
 
 		Wait(frameTime);
 		Clear(c4);
@@ -578,11 +578,11 @@ void loadLevel(short l)
 {
 	switch (l)
 	{
-		case 1:
+	case 1:
 
-			drawPerimeterMap(7, 7);
-			drawMapObj(1, 1, 1);
-			break;
+		drawPerimeterMap(7, 7);
+		drawMapObj(1, 1, 1);
+		break;
 	}
 }
 
