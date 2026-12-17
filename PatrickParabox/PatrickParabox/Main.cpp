@@ -32,6 +32,12 @@ void globalBSize(Image b);
 
 void drawMap(short w, short h);
 
+void drawObjects();
+void drawBoxes(short w, short h);
+void drawTiles();
+
+void createBox(short x, short y, short num);
+
 void gameLobby();
 void startGame();
 
@@ -72,6 +78,7 @@ short pMapX = pLx, pMapY = pLy;
 short pSpeed = 8;
 short dir = -1;
 short pOffX = 0, pOffY = 0;
+short lBoxes = 0;
 
 bool buffer = false, moving = false, control = false, gameStart = false;
 
@@ -97,7 +104,7 @@ pColor2 = MakeColorHSB(pHue, pSat, (pBright - 50));
 
 // MAPPE (MATRICI) //
 
-short objPos[2][4] = { 0 };
+short objPos[2][1] = { 0 };
 char levelMap[20][20] = { 0 };
 
 void run()
@@ -282,7 +289,20 @@ void drawMapObj(short map, short pX, short pY)
 		levelMap[lobbyX / 2][1] = 'S';
 
 		break;
+
+	case 1:
+
+		createBox(2, 4, 1);
 	}
+}
+
+void createBox(short x, short y, short n)
+{
+	lBoxes++;
+	levelMap[x][y] = (char)(96 + n);
+
+	objPos[0][n - 1] = x;
+	objPos[1][n - 1] = y;
 }
 
 void gameLoop()
@@ -460,8 +480,8 @@ void playerEyes(char in)
 		offy = 0;
 	}
 
-	DrawCircle(ScrCenterX + pLx - pOffX + offx - 20, ScrCenterY + pLy - pOffY + offy, 8, pColor2);
-	DrawCircle(ScrCenterX + pLx - pOffX + offx + 20, ScrCenterY + pLy - pOffY + offy, 8, pColor2);
+	DrawCircle(ScrCenterX + pLx - pOffX + offx - 22, ScrCenterY + pLy - pOffY + offy, 8, pColor2);
+	DrawCircle(ScrCenterX + pLx - pOffX + offx + 22, ScrCenterY + pLy - pOffY + offy, 8, pColor2);
 }
 
 void checkTile()
@@ -598,4 +618,23 @@ void drawMap(short w, short h)
 
 	pOffY -= (1.5 * tileSz);
 	pOffX -= (1.5 * tileSz);
+
+	drawBoxes(w, h);
+	//drawTiles();
+}
+
+void drawBoxes(short w, short h)
+{
+	int i = 0;
+	//for (int i = 0; i < lBoxes; i++)
+	//{
+		DrawRectangle(ScrCenterX - (tileSz * w / 2.0) + (tileSz * objPos[i][0]) - (tileSz), ScrCenterY - (tileSz * h / 2.0) + (tileSz * objPos[i][1]) - (tileSz), tileSz, tileSz, Yellow);
+	//}
+	
+	lBoxes = 0;
+}
+
+void drawTiles()
+{
+
 }
