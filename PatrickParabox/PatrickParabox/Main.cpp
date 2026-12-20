@@ -36,7 +36,10 @@ void drawObjects();
 void drawBoxes(short w, short h);
 void drawTiles();
 
+void updateMap(bool update, short dir);
+
 void createBox(short x, short y, short num);
+void checkCollBox(bool &canMove);
 
 void gameLobby();
 void startGame();
@@ -58,6 +61,8 @@ void playerEyes(char in);
 
 void UIinputReq(string button, string txt, short border);
 
+void drawDebug(bool show);
+
 // VARIABILI GLOBALI //
 
 const int ScrCenterX = IMM2D_WIDTH / 2;
@@ -75,12 +80,12 @@ short bW, bH;
 short pLx = floor(lobbyX / 2), pLy = floor(lobbyY / 2), tileSz = 80, pFrame = 0;
 short movX = 0, movY = 0;
 short pMapX = pLx, pMapY = pLy;
-short pSpeed = 8;
+short movSpeed = 8;
 short dir = -1;
 short pOffX = 0, pOffY = 0;
 short lBoxes = 0;
 
-bool buffer = false, moving = false, control = false, gameStart = false;
+bool buffer = false, pMoving = false, bMoving = false, control = false, gameStart = false;
 
 short menu = 0;
 short records[10] = { 0 };
@@ -104,7 +109,7 @@ pColor2 = MakeColorHSB(pHue, pSat, (pBright - 50));
 
 // MAPPE (MATRICI) //
 
-short objPos[2][1] = { 0 };
+float objPos[2][1] = { -99 };
 char levelMap[20][20] = { 0 };
 
 void run()
@@ -292,14 +297,14 @@ void drawMapObj(short map, short pX, short pY)
 
 	case 1:
 
-		createBox(2, 4, 1);
+		createBox(4, 4, 1);
 	}
 }
 
 void createBox(short x, short y, short n)
 {
 	lBoxes++;
-	levelMap[x][y] = (char)(96 + n);
+	levelMap[x - 1][y - 1] = /*(char)(96 + n);*/ 'a';
 
 	objPos[0][n - 1] = x;
 	objPos[1][n - 1] = y;
@@ -310,7 +315,7 @@ void gameLoop()
 	while (!gameStart)
 	{
 		char Input = LastKey();
-		pFrame += moving;
+		pFrame += pMoving;
 		playerActions(control, Input);
 
 
@@ -363,21 +368,27 @@ void playerActions(bool c, char in)
 			break;
 		}
 
-		if (moving && pFrame < pSpeed)
-		{
-			pLx += (tileSz * movX) / pSpeed;
-			pLy += (tileSz * movY) / pSpeed;
+		if (pFrame < movSpeed && pMoving)
+		{	
+			pLx += (tileSz * movX) / movSpeed;
+			pLy += (tileSz * movY) / movSpeed;
+
+			objPos[0][0] += bMoving * movX * (1.0 / movSpeed);
+			objPos[1][0] += bMoving * movY * (1.0 / movSpeed);
 		}
 
 		else
 		{
+			updateMap(bMoving, dir);
+
 			buffer = false;
-			moving = false;
+			pMoving = false;
+			bMoving = false;
 
 			movX = 0;
 			movY = 0;
 
-			pFrame = pFrame % pSpeed;
+			pFrame = pFrame % movSpeed;
 		}
 	}
 
@@ -405,9 +416,21 @@ void playerActions(bool c, char in)
 
 		break;
 	}
+}
 
-	string coords = "Pos: " + to_string(pMapX) + ", " + to_string(pMapY);
-	DrawString(0, 0, coords.c_str(), "Arial", 45, c1);
+void updateMap(bool upd, short dir)
+{
+	if (upd)
+	{
+		short boxX = objPos[0][0];
+		short boxY = objPos[1][0];
+
+		short updX = cos(Radians(dir));
+		short updY = sin(Radians(dir));
+
+		levelMap[boxX][boxY] = ' ';
+		levelMap[boxX + updX][boxY + updY] = 'a';
+	}
 }
 
 void drawPlayer(char dir)
@@ -451,9 +474,9 @@ void pMovement(char m)
 		movX = cos(Radians(dir));
 		movY = sin(Radians(dir));
 
-		if (!checkColl())
+		if (checkColl())
 		{
-			moving = true;
+			pMoving = true;
 
 			pMapX += movX;
 			pMapY += movY;
@@ -465,8 +488,44 @@ void pMovement(char m)
 
 bool checkColl()
 {
-	bool wall = (levelMap[pMapX + movX][pMapY + movY] == '1') ? true : false;
-	return wall;
+	char nextTile = levelMap[pMapX + movX][pMapY + movY];
+	bool canMove = true;
+
+	short nextTileX = pMapX + movX;
+	short nextTileY = pMapY + movY;
+
+	short box = ((short)nextTile) - 97;
+
+	switch (nextTile)
+	{
+		case '1':
+
+			canMove = false;
+			break;
+
+		case 'a':
+		case 'b':
+		case 'c':
+		case 'd':
+		case 'e':
+		case 'f':
+
+			checkCollBox(canMove);
+			break;
+
+		default:
+
+			canMove = true;
+			break;
+	}
+
+	return canMove;
+}
+
+void checkCollBox(bool &canMove)
+{
+	canMove = (levelMap[pMapX + (2 * movX)][pMapY + (2 * movY)] == '1') ? false : true;
+	bMoving = canMove;
 }
 
 void playerEyes(char in)
@@ -543,11 +602,12 @@ void startGame()
 	while (true)
 	{
 		char Input = LastKey();
-		pFrame += moving;
+		pFrame += pMoving;
 
 		drawMap(7, 7);
 		playerActions(control, Input);
 
+		drawDebug(true);
 
 		Wait(frameTime);
 		Clear(c4);
@@ -637,4 +697,15 @@ void drawBoxes(short w, short h)
 void drawTiles()
 {
 
+}
+
+void drawDebug(bool show)
+{
+	if (show)
+	{
+		string coords;
+		coords = "Pos: " + to_string(pMapX) + ", " + to_string(pMapY) + "\nTile: " + to_string((char)levelMap[pMapX][pMapY]);
+		coords += "\nBox: " + to_string(objPos[0][0]) + ", " + to_string(objPos[1][0]);
+		DrawString(0, 0, coords.c_str(), "Arial", 30, c1);
+	}
 }
