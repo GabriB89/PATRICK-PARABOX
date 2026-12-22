@@ -8,6 +8,8 @@
 
 #include "immediate2d.h"
 #include <iostream>
+#include <ctime>
+#include <cstdlib>
 
 using namespace std;
 using Image = int;
@@ -17,6 +19,8 @@ using Image = int;
 void intro(bool instant);
 void introPlus(short offset, bool instant);
 void fadeIntro();
+
+void loadingBar();
 
 void transition(short i);
 void fullTransition();
@@ -114,8 +118,11 @@ char levelMap[20][20] = { 0 };
 
 void run()
 {
-	//intro(false);
-	//fadeIntro();
+	srand(time(NULL));
+
+	/*intro(false);
+	fadeIntro();
+	loadingBar();*/
 	mainMenu();
 }
 
@@ -139,9 +146,9 @@ void intro(bool inst)
 		y += ScrCenterY;
 
 		DrawCircle(x - 110, y, 5, cAnim);
-		rot -= 5;
+		rot -= 4;
 
-		Wait(frameTime * !(inst));
+		Wait(frameTime * !(inst) * 0.5);
 	}
 
 	introPlus(0, inst);
@@ -155,8 +162,8 @@ void introPlus(short offX, bool inst)
 	while (y >= -40)
 	{
 		DrawCircle(x + offX + ScrCenterX, y + ScrCenterY, 5, cAnim);
-		y -= 5;
-		Wait(33 * !(inst));
+		y -= 4;
+		Wait(frameTime * !(inst) * 0.5);
 	}
 
 	x = -40;
@@ -165,8 +172,8 @@ void introPlus(short offX, bool inst)
 	while (x <= 40)
 	{
 		DrawCircle(x + offX + ScrCenterX, y + ScrCenterY, 5, cAnim);
-		x += 5;
-		Wait(33 * !(inst));
+		x += 4;
+		Wait(frameTime * !(inst) * 0.5);
 	}
 }
 
@@ -177,6 +184,18 @@ void fadeIntro()
 		intro(true);
 	}
 
+	Clear();
+}
+
+void loadingBar()
+{
+	const short M = 3;
+	string tips[M] = { 0 };
+
+	short n = rand() % M;
+
+	DrawString(ScrCenterX, ScrCenterY, tips[n].c_str(), "Courier", 40, White, true);
+	Wait(2000);
 	Clear();
 }
 
@@ -298,13 +317,14 @@ void drawMapObj(short map, short pX, short pY)
 	case 1:
 
 		createBox(4, 4, 1);
+		createBox(5, 4, 2);
 	}
 }
 
 void createBox(short x, short y, short n)
 {
 	lBoxes++;
-	levelMap[x - 1][y - 1] = /*(char)(96 + n);*/ 'a';
+	levelMap[x - 1][y - 1] = (char)(96 + n);
 
 	objPos[0][n - 1] = x;
 	objPos[1][n - 1] = y;
@@ -379,8 +399,6 @@ void playerActions(bool c, char in)
 
 		else
 		{
-			updateMap(bMoving, dir);
-
 			buffer = false;
 			pMoving = false;
 			bMoving = false;
@@ -430,6 +448,9 @@ void updateMap(bool upd, short dir)
 
 		levelMap[boxX][boxY] = ' ';
 		levelMap[boxX + updX][boxY + updY] = 'a';
+
+		objPos[0][boxX] += updX;
+		objPos[1][boxY] += updY;
 	}
 }
 
@@ -480,6 +501,8 @@ void pMovement(char m)
 
 			pMapX += movX;
 			pMapY += movY;
+
+			updateMap(bMoving, dir);
 		}
 	}
 
@@ -494,30 +517,31 @@ bool checkColl()
 	short nextTileX = pMapX + movX;
 	short nextTileY = pMapY + movY;
 
+	short boxMapX = objPos[0][0], boxMapY = objPos[1][0];
+
 	short box = ((short)nextTile) - 97;
 
-	switch (nextTile)
-	{
+		switch (nextTile)
+		{
 		case '1':
 
 			canMove = false;
 			break;
 
-		case 'a':
-		case 'b':
-		case 'c':
-		case 'd':
-		case 'e':
-		case 'f':
-
-			checkCollBox(canMove);
-			break;
-
 		default:
 
-			canMove = true;
-			break;
-	}
+			if (nextTileX + 1 == boxMapX && nextTileY + 1 == boxMapY)
+			{
+				checkCollBox(canMove);
+				break;
+			}
+
+			else
+			{
+				canMove = true;
+				break;
+			}
+		}
 
 	return canMove;
 }
@@ -685,13 +709,11 @@ void drawMap(short w, short h)
 
 void drawBoxes(short w, short h)
 {
-	int i = 0;
-	//for (int i = 0; i < lBoxes; i++)
-	//{
+	//int i = 0;
+	for (int i = 0; i < lBoxes; i++)
+	{
 		DrawRectangle(ScrCenterX - (tileSz * w / 2.0) + (tileSz * objPos[i][0]) - (tileSz), ScrCenterY - (tileSz * h / 2.0) + (tileSz * objPos[i][1]) - (tileSz), tileSz, tileSz, Yellow);
-	//}
-	
-	lBoxes = 0;
+	}
 }
 
 void drawTiles()
