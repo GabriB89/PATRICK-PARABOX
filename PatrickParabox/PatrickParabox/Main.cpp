@@ -113,6 +113,8 @@ short pMapX = pLx, pMapY = pLy;
 short movSpeed = 8;
 short dir = -1;
 
+int eyeFrame = 0;
+
 short pOffX = 0, pOffY = 0;
 short lBoxes = 0;
 
@@ -353,7 +355,7 @@ void drawMapObj(short map, short pX, short pY)
 	case 1:
 		
 		addTile(4, 4, 1, 1, '1');
-		addTile(3, 5, 1, 1, 'g');
+		addTile(3, 5, 1, 1, 'a');
 
 		createBox(4, 1);
 		createBox(4, 2);
@@ -390,6 +392,7 @@ void gameLoop()
 	{
 		char Input = LastKey();
 		pFrame += pMoving;
+		eyeFrame++;
 		playerActions(control, Input);
 
 		Wait(frameTime);
@@ -592,14 +595,31 @@ void playerEyes(char in)
 	short offx = 6 * cos(Radians(dir));
 	short offy = 6 * sin(Radians(dir));
 
+	short eyeX = ScrCenterX + pLx - pOffX;
+	short eyeY = ScrCenterY + pLy - pOffY;
+
+	short blinkWait = 70;
+
 	if (dir < 0)
 	{
 		offx = 0;
 		offy = 0;
 	}
 
-	DrawCircle(ScrCenterX + pLx - pOffX + offx - 22, ScrCenterY + pLy - pOffY + offy, 8, pColor2);
-	DrawCircle(ScrCenterX + pLx - pOffX + offx + 22, ScrCenterY + pLy - pOffY + offy, 8, pColor2);
+	if (eyeFrame > blinkWait)
+	{
+		DrawLine(eyeX + offx - 28, eyeY + offy, eyeX + offx - 16, eyeY + offy, 7, pColor2);
+		DrawLine(eyeX + offx + 28, eyeY + offy, eyeX + offx + 16, eyeY + offy, 7, pColor2);
+
+		if (eyeFrame > blinkWait + 7)
+			eyeFrame = 0;
+	}
+
+	else
+	{
+		DrawCircle(eyeX + offx - 22, eyeY + offy, 8, pColor2);
+		DrawCircle(eyeX + offx + 22, eyeY + offy, 8, pColor2);
+	}
 }
 
 void checkTile()
@@ -661,7 +681,9 @@ void startGame()
 	while (true)
 	{
 		char Input = LastKey();
+
 		pFrame += pMoving;
+		eyeFrame++;
 
 		drawMap(7, 7);
 		playerActions(control, Input);
@@ -860,7 +882,7 @@ void drawTiles(short w, short h)
 				}
 					
 				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, 0U, White);
-				DrawString(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tile7), txt.c_str(), "Courier", (0.8 * tileSz) * (0.5 + (0.5 * !tile7)), White);
+				DrawString(ScrCenterX - pOffX + (i * tileSz) + (0.5 * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tile7), txt.c_str(), "Courier", (0.8 * tileSz) * (0.5 + (0.5 * !tile7)), White, true);
 				break;
 			}
 		}
