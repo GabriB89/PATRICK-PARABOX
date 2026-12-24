@@ -57,7 +57,7 @@ void drawMap(short w, short h);
 void drawPerimeterMap(short x, short y);
 void drawMapObj(short map, short pSpawnX, short pSpawnY);
 
-void addWall(short x, short y, short w, short h);
+void addTile(short x, short y, short w, short h, char tile);
 void drawWall();
 
 void drawPlayer(char in);
@@ -70,6 +70,8 @@ void drawDebug(bool show);
 void drawBoxes(short w, short h);
 void createBox(short x, short y);
 void drawTiles(short w, short h);
+
+void drawBoxDots(short x, short y, short i);
 
 bool checkBoxColl();
 bool canBoxMove();
@@ -350,20 +352,26 @@ void drawMapObj(short map, short pX, short pY)
 
 	case 1:
 		
-		addWall(4, 4, 1, 1);
+		addTile(4, 4, 1, 1, '1');
+		addTile(3, 5, 1, 1, 'g');
 
-		createBox(3, 3);
-		createBox(5, 5);
+		createBox(4, 1);
+		createBox(4, 2);
+		createBox(4, 3);
+		createBox(5, 1);
+		createBox(5, 2);
+		createBox(5, 3);
+		createBox(5, 4);
 	}
 }
 
-void addWall(short x, short y, short w, short h)
+void addTile(short x, short y, short w, short h, char tile)
 {
 	for (short i = x; i < (x + w); i++)
 	{
 		for (short j = y; j < (y + h); j++)
 		{
-			levelMap[i][j] = '1';
+			levelMap[i][j] = tile;
 		}
 	}
 }
@@ -739,7 +747,78 @@ void drawBoxes(short w, short h)
 {
 	for (int i = 0; i < lBoxes; i++)
 	{
-		DrawRectangle(ScrCenterX - (tileSz * w / 2.0) + (tileSz * objPos[0][i]) - (tileSz), ScrCenterY - (tileSz * h / 2.0) + (tileSz * objPos[1][i]) - (tileSz), tileSz, tileSz, Yellow);
+		short x = ScrCenterX - (tileSz * w / 2.0) + (tileSz * objPos[0][i]) - (tileSz);
+		short y = ScrCenterY - (tileSz * h / 2.0) + (tileSz * objPos[1][i]) - (tileSz);
+
+		DrawRectangle(x, y, tileSz, tileSz, Yellow);
+		drawBoxDots(x, y, i);
+	}
+}
+
+void drawBoxDots(short x, short y, short i)
+{
+	short off = tileSz * 0.25, r = tileSz * 0.1;
+	short newX = x + (tileSz * 0.5), newY = y + (tileSz * 0.5);
+
+	float offX, offY;
+
+	switch (i)
+	{
+	case 0:
+
+		DrawCircle(newX, newY, r, White);
+		break;
+
+	case 1:
+
+		DrawCircle(newX - off, newY - off, r, White);
+		DrawCircle(newX + off, newY + off, r, White);
+		break;
+
+	case 2:
+
+		DrawCircle(newX, newY, r, White);
+		DrawCircle(newX + off, newY - off, r, White);
+		DrawCircle(newX - off, newY + off, r, White);
+		break;
+
+	case 3:
+
+		DrawCircle(newX + off, newY - off, r, White);
+		DrawCircle(newX - off, newY + off, r, White);
+		DrawCircle(newX - off, newY - off, r, White);
+		DrawCircle(newX + off, newY + off, r, White);
+		break;
+
+	case 4:
+
+		DrawCircle(newX + off, newY - off, r, White);
+		DrawCircle(newX - off, newY + off, r, White);
+		DrawCircle(newX - off, newY - off, r, White);
+		DrawCircle(newX + off, newY + off, r, White);
+		DrawCircle(newX, newY, r, White);
+		break;
+
+	case 5:
+
+		DrawCircle(newX + off, newY - off, r, White);
+		DrawCircle(newX - off, newY + off, r, White);
+		DrawCircle(newX - off, newY - off, r, White);
+		DrawCircle(newX + off, newY + off, r, White);
+		DrawCircle(newX + off, newY, r, White);
+		DrawCircle(newX - off, newY, r, White);
+		break;
+
+	case 6:
+
+		DrawCircle(newX, newY, r, White);
+		for (int i = 0; i < 6; i++)
+		{
+			offX = 1.25 * off * cos(Radians(30 + (60 * i)));
+			offY = 1.25 * off * sin(Radians(30 + (60 * i)));
+
+			DrawCircle(newX + offX, newY + offY, r, White);
+		}
 	}
 }
 
@@ -749,9 +828,40 @@ void drawTiles(short w, short h)
 	{
 		for (int j = 1; j < (h - 1); j++)
 		{
-			if (levelMap[i][j] == '1')
+			switch (levelMap[i][j])
 			{
+			case '1':
+
 				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, c2);
+				break;
+
+			case 'a':
+			case 'b':
+			case 'c':
+			case 'd':
+			case 'e':
+			case 'f':
+			case 'g':
+
+				short tmp = levelMap[i][j] - 96;
+				string txt = to_string(tmp);
+
+				bool tile7 = false;
+
+				if (levelMap[i][j] == 'g')
+				{
+					txt = "???";
+					tile7 = true;
+				}
+
+				else
+				{
+					tile7 = false;
+				}
+					
+				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, 0U, White);
+				DrawString(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tile7), txt.c_str(), "Courier", (0.8 * tileSz) * (0.5 + (0.5 * !tile7)), White);
+				break;
 			}
 		}
 	}
