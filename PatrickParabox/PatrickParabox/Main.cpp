@@ -27,7 +27,7 @@ void fullTransition();
 
 // Prima del GameLoop:
 
-void loadLevel(short level);
+void loadLevel(short level, short mW, short mH);
 void mainMenu();
 void globalBSize(Image b);
 
@@ -37,6 +37,11 @@ short checkInputButton();
 // GameLoop:
 
 void gameLoop();
+void nextFrame();
+bool levelProgress(short &progress);
+void mapInfo(short& mW, short& mH, short l);
+
+void clearMap(short mW, short mH);
 
 // Azioni:
 
@@ -61,7 +66,7 @@ void addTile(short x, short y, short w, short h, char tile);
 void drawWall();
 
 void drawPlayer(char in);
-void playerEyes(char in);
+void playerEyes(char in, short x, short y);
 
 void drawDebug(bool show);
 
@@ -83,7 +88,10 @@ void startGame();
 
 void openOptions();
 
+// UI:
+
 void UIinputReq(string button, string txt, short border);
+void drawUI(short progress, short tot);
 
 
 
@@ -94,7 +102,7 @@ void UIinputReq(string button, string txt, short border);
 const int ScrCenterX = IMM2D_WIDTH / 2;
 const int ScrCenterY = IMM2D_HEIGHT / 2;
 
-const short lobbyX = 11, lobbyY = 9;
+const short lobbyX = 9, lobbyY = 9;
 short prevMapSzX = lobbyX, prevMapSzY = lobbyY;
 
 // Intro:
@@ -123,7 +131,9 @@ short lBoxes = 0;
 bool bMoving = false;
 short box = -1;
 
+// UI:
 
+short progress = 0;
 
 bool buffer = false, pMoving = false, control = false, gameStart = false;
 
@@ -146,11 +156,15 @@ cAnim = MakeColor(colFade, colFade, colFade),
 pColor = MakeColorHSB(pHue, pSat, pBright),
 pColor2 = MakeColorHSB(pHue, pSat, (pBright - 50));
 
+// Costanti:
+
+const short MAXEL = 8;
 
 // MAPPE (MATRICI) //
 
-float objPos[2][7] = { -99 };
+float objPos[2][MAXEL] = { 0 };
 char levelMap[20][20] = { 0 };
+short tilePos[2][MAXEL] = { 0 };
 
 void run()
 {
@@ -302,7 +316,7 @@ short checkInputButton()
 void gameLobby()
 {
 	drawPerimeterMap(lobbyX, lobbyY);
-	drawMapObj(0, pLx, pLy);
+	drawMapObj(0, floor(lobbyX / 2), floor(lobbyY / 2));
 	gameLoop();
 }
 
@@ -336,34 +350,47 @@ void drawMapObj(short map, short pX, short pY)
 	pMapX = pX;
 	pMapY = pY;
 
-	lBoxes = 0;
+	pLx = 80 * (pMapX - 1);
+	pLy = 80 * (pMapY - 1);
 
-	pLx = 0;
-	pLy = 0;
+	objPos[0][MAXEL - 1] = pLx / (10.0 * movSpeed);
+	objPos[1][MAXEL - 1] = pLy / (10.0 * movSpeed);
+
+	lBoxes = 0;
 
 	switch (map)
 	{
 	case 0:
 
-		levelMap[(lobbyX / 2)][(lobbyY / 2)] = '0';
-		levelMap[2][1] = 'L';
-		levelMap[lobbyX - 3][1] = 'C';
-		levelMap[lobbyX / 2][1] = 'S';
+		addTile(2, 1, 1, 1, 'L');
+		addTile(lobbyX - 3, 1, 1, 1, 'C');
+		addTile(lobbyX / 2, 1, 1, 1, 'S');
+
+		pLx = 0;
+		pLy = 0;
 
 		break;
 
 	case 1:
 		
 		addTile(4, 4, 1, 1, '1');
-		addTile(3, 5, 1, 1, 'a');
+		addTile(2, 1, 1, 1, 'a');
+		addTile(1, 1, 1, 1, 'h');
 
 		createBox(4, 1);
-		createBox(4, 2);
-		createBox(4, 3);
-		createBox(5, 1);
-		createBox(5, 2);
-		createBox(5, 3);
-		createBox(5, 4);
+
+		break;
+
+	case 2:
+
+		addTile(3, 1, 5, 1, '1');
+		addTile(9, 7, 1, 1, 'a');
+		addTile(1, 7, 1, 1, 'b');
+
+		createBox(3, 3);
+		createBox(7, 3);
+
+		break;
 	}
 }
 
@@ -375,6 +402,14 @@ void addTile(short x, short y, short w, short h, char tile)
 		{
 			levelMap[i][j] = tile;
 		}
+	}
+
+	short tmp = tile - 96;
+
+	if (tmp > 0 && tmp < (MAXEL + 1))
+	{
+		tilePos[0][tmp - 1] = x;
+		tilePos[1][tmp - 1] = y;
 	}
 }
 
@@ -393,8 +428,10 @@ void gameLoop()
 		char Input = LastKey();
 		pFrame += pMoving;
 		eyeFrame++;
+
 		playerActions(control, Input);
 
+		drawDebug(true);
 		Wait(frameTime);
 		Clear(c4);
 	}
@@ -543,6 +580,9 @@ void playerActions(bool c, char in)
 
 			objPos[0][box] += ((float)bMoving * movX / movSpeed);
 			objPos[1][box] += ((float)bMoving * movY / movSpeed);
+
+			objPos[0][MAXEL - 1] = pLx / (10.0 * movSpeed);
+			objPos[1][MAXEL - 1] = pLy / (10.0 * movSpeed);
 		}
 
 		else
@@ -586,18 +626,19 @@ void playerActions(bool c, char in)
 
 void drawPlayer(char dir)
 {
-	DrawRectangle(ScrCenterX + pLx - (tileSz / 2) - pOffX, ScrCenterY + pLy - (tileSz / 2) - pOffY, tileSz, tileSz, pColor);
-	playerEyes(dir);
+	short x = ScrCenterX + pLx - (tileSz / 2) - pOffX;
+	short y = ScrCenterY + pLy - (tileSz / 2) - pOffY;
+
+	DrawRectangle(x, y, tileSz, tileSz, pColor);
+	playerEyes(dir, x, y);
 }
 
-void playerEyes(char in)
+void playerEyes(char in, short x, short y)
 {
 	short offx = 6 * cos(Radians(dir));
 	short offy = 6 * sin(Radians(dir));
 
-	short eyeX = ScrCenterX + pLx - pOffX;
-	short eyeY = ScrCenterY + pLy - pOffY;
-
+	short eyeX = x + (tileSz / 2.0), eyeY = y + (tileSz / 2.0);
 	short blinkWait = 70;
 
 	if (dir < 0)
@@ -675,24 +716,120 @@ short openMenu(short m)
 
 void startGame()
 {
-	fullTransition();
-	loadLevel(1);
+	short l = 1;
+	short mW = 0, mH = 0;
+
+	bool nextLvl = false;
 
 	while (true)
 	{
-		char Input = LastKey();
+		nextLvl = false;
+		short progress = 0;
 
-		pFrame += pMoving;
-		eyeFrame++;
+		fullTransition();
+		mapInfo(mW, mH, l);
+		loadLevel(l, mW, mH);
+		
+		while (!nextLvl)
+		{
+			char Input = LastKey();
 
-		drawMap(7, 7);
-		playerActions(control, Input);
+			pFrame += pMoving;
+			eyeFrame++;
 
-		drawDebug(true);
+			drawMap(mW, mH);
+			playerActions(control, Input);
 
-		Wait(frameTime);
-		Clear(c4);
+			nextLvl = levelProgress(progress);
+			drawUI(progress, lBoxes);
+			drawDebug(true);
+
+			if (nextLvl)
+				Wait(1000);
+
+			nextFrame();
+		}
+
+		l++;
+		clearMap(mW, mH);
 	}
+}
+
+void clearMap(short mW, short mH)
+{
+	for (int i = 0; i < 2; i++)
+	{
+		for (int j = 0; j < 7; j++)
+		{
+			objPos[i][j] = 0;
+		}
+
+		for (int j = 0; j < 8; j++)
+		{
+			tilePos[i][j] = 0;
+		}
+	}
+
+	for (int i = 0; i < mW; i++)
+	{
+		for (int j = 0; j < mH; j++)
+		{
+			levelMap[i][j] = ' ';
+		}
+	}
+}
+
+void nextFrame()
+{
+	Wait(frameTime);
+	Clear(c4);
+}
+
+void mapInfo(short &mW, short &mH, short l)
+{
+	switch (l)
+	{
+	case 1:
+
+		mW = 7;
+		mH = 7;
+		break;
+
+	case 2:
+
+		mW = 9;
+		mH = 7;
+		break;
+	}
+}
+
+bool levelProgress(short &progress)
+{
+	progress = 0;
+
+	for (int i = 0; i < lBoxes; i++)
+	{
+		short rightTileX = 1 + tilePos[0][i], rightTileY = 1 + tilePos[1][i];
+
+		if (objPos[0][i] == rightTileX && objPos[1][i] == rightTileY)
+		{
+			progress++;
+		}
+	}
+
+	if (tilePos[0][MAXEL - 1] == pMapX && tilePos[1][MAXEL - 1] == pMapY && !buffer)
+	{
+		progress++;
+	}
+
+	bool end = (progress > lBoxes) ? true : false;
+	return end;
+}
+
+void drawUI(short p, short tot)
+{
+	string UI1 = to_string(p) + "/" + to_string(tot + 1);
+	DrawString(ScrCenterX, 50, UI1.c_str(), "Courier", 50, White, true);
 }
 
 void transition(short i)
@@ -735,14 +872,26 @@ void openOptions()
 
 }
 
-void loadLevel(short l)
+void loadLevel(short l, short mW, short mH)
 {
 	switch (l)
 	{
+	case 0:
+
+		drawPerimeterMap(lobbyX, lobbyY);
+		drawMapObj(0, floor(lobbyX / 2), floor(lobbyY / 2));
+		break;
+
 	case 1:
 
 		drawPerimeterMap(7, 7);
-		drawMapObj(1, 1, 1);
+		drawMapObj(1, 3, 3);
+		break;
+
+	case 2:
+
+		drawPerimeterMap(mW, mH);
+		drawMapObj(2, 5, 5);
 		break;
 	}
 }
@@ -856,7 +1005,7 @@ void drawTiles(short w, short h)
 
 				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, c2);
 				break;
-
+			
 			case 'a':
 			case 'b':
 			case 'c':
@@ -864,25 +1013,30 @@ void drawTiles(short w, short h)
 			case 'e':
 			case 'f':
 			case 'g':
+			case 'h':
 
 				short tmp = levelMap[i][j] - 96;
 				string txt = to_string(tmp);
 
-				bool tile7 = false;
+				bool tileSpecial = false;
 
 				if (levelMap[i][j] == 'g')
 				{
 					txt = "???";
-					tile7 = true;
+					tileSpecial = true;
+				}
+
+				else if (levelMap[i][j] == 'h')
+				{
+					txt = "°   °";
+					tileSpecial = true;
 				}
 
 				else
-				{
-					tile7 = false;
-				}
+					tileSpecial = false;
 					
 				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, 0U, White);
-				DrawString(ScrCenterX - pOffX + (i * tileSz) + (0.5 * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tile7), txt.c_str(), "Courier", (0.8 * tileSz) * (0.5 + (0.5 * !tile7)), White, true);
+				DrawString(ScrCenterX - pOffX + (i * tileSz) + (0.5 * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tileSpecial), txt.c_str(), "Courier", (0.8 * tileSz) * (0.5 + (0.5 * !tileSpecial)), White, true);
 				break;
 			}
 		}
@@ -893,13 +1047,17 @@ void drawDebug(bool show)
 {
 	if (show)
 	{
-		string coords;
-		coords = "Pos: " + to_string(pMapX) + ", " + to_string(pMapY) + "\nTile: " + to_string((char)levelMap[pMapX][pMapY]);
-		for (int i = 0; i < 7; i++)
+		string debug;
+		debug = "Pos: " + to_string(pMapX) + ", " + to_string(pMapY) + "\nTile: " + to_string((char)levelMap[pMapX][pMapY]);
+		for (int i = 0; i < MAXEL; i++)
 		{
-			coords += "\nBox" + to_string(i + 1) + ": " + to_string(objPos[0][i]) + ", " + to_string(objPos[1][i]);
+			debug += "\nBox" + to_string(i + 1) + ": " + to_string(objPos[0][i]) + ", " + to_string(objPos[1][i]);
+			debug += "\nTile" + to_string(i + 1) + ": " + to_string(tilePos[0][i]) + ", " + to_string(tilePos[1][i]) + "\n";
 		}
+
 		
-		DrawString(0, 0, coords.c_str(), "Arial", 20, c1);
+		debug += "\npL: " + to_string(pLx) + ", " + to_string(pLy);
+		
+		DrawString(0, 0, debug.c_str(), "Arial", 15, c1);
 	}
 }
