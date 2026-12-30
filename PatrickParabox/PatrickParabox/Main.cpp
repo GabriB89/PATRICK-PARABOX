@@ -10,8 +10,10 @@
 #include <iostream>
 #include <ctime>
 #include <cstdlib>
+#include <chrono>
 
 using namespace std;
+using namespace std::chrono;
 using Image = int;
 
 // PROTOTIPI DI FUNZIONI //
@@ -19,11 +21,11 @@ using Image = int;
 // Startup:
 
 void intro(bool instant);
-void introPlus(short offset, bool instant);
+void introPlus(short offset, bool instant, float tmp);
 void fadeIntro();
 void loadingBar();
-void transition(short i);
-void fullTransition();
+void transition(short i, bool close);
+void fullTransition(bool reset, short l);
 
 // Prima del GameLoop:
 
@@ -45,7 +47,6 @@ void clearMap(short mW, short mH);
 
 // Azioni:
 
-void pAction();
 short openMenu(short menu);
 
 void playerActions(bool control, char input);
@@ -65,10 +66,12 @@ void drawMapObj(short map, short pSpawnX, short pSpawnY);
 void addTile(short x, short y, short w, short h, char tile);
 void drawWall();
 
-void drawPlayer(char in);
-void playerEyes(char in, short x, short y);
+void drawPlayer(char in, bool moving);
+void playerEyes(char in, short x, short y, bool m);
 
 void drawDebug(bool show);
+
+void randomColors(short l);
 
 // Boxes:
 
@@ -81,6 +84,8 @@ void drawBoxDots(short x, short y, short i);
 bool checkBoxColl();
 bool canBoxMove();
 
+short checkPullBox(bool pull);
+
 // Lobby:
 
 void gameLobby();
@@ -91,19 +96,36 @@ void openOptions();
 // UI:
 
 void UIinputReq(string button, string txt, short border);
-void drawUI(short progress, short tot);
+void drawUI(short progress, short tot, short level);
+
+// Altro:
+
+void addGallery(char in);
+void startCutscene(short n);
+bool eventCutscene(short time, Color& bg, short& cx, short &cy);
+void updChrono();
+void shakeCutscene(bool s);
 
 
 
 // VARIABILI GLOBALI //
 
-// Per lo schermo:
+// Per lo schermo e costanti:
 
 const int ScrCenterX = IMM2D_WIDTH / 2;
 const int ScrCenterY = IMM2D_HEIGHT / 2;
 
 const short lobbyX = 9, lobbyY = 9;
 short prevMapSzX = lobbyX, prevMapSzY = lobbyY;
+
+const short MAXEL = 8;
+const short LEVELS = 20;
+const short GALLERYIMG = 3;
+const short GALLERYMAX = 10;
+
+string txtFont = "Courier";
+
+const long double R = (393.0 / 13.0);
 
 // Intro:
 
@@ -115,9 +137,9 @@ short bW, bH;
 
 // Movimenti Player:
 
-short pLx = floor(lobbyX / 2), pLy = floor(lobbyY / 2), tileSz = 80, pFrame = 0;
+short pFx = floor(lobbyX / 2), pFy = floor(lobbyY / 2), tileSz = 80, pFrame = 0;
 short movX = 0, movY = 0;
-short pMapX = pLx, pMapY = pLy;
+short pMapX = pFx, pMapY = pFy;
 short movSpeed = 8;
 short dir = -1;
 
@@ -126,64 +148,98 @@ int eyeFrame = 0;
 short pOffX = 0, pOffY = 0;
 short lBoxes = 0;
 
+bool reset = false;
+
+bool canPull = false;
+bool pulling = false;
+bool hasPulled = false;
+
+short uniqueDir = -1;
+char uniqueMove = ' ';
+
 // Boxes:
 
 bool bMoving = false;
 short box = -1;
+short pulledBox = -1;
 
 // UI:
 
 short progress = 0;
-
 bool buffer = false, pMoving = false, control = false, gameStart = false;
 
-short menu = 0;
-short records[10] = { 0 };
-short border = IMM2D_HEIGHT;
-short trSize = IMM2D_HEIGHT;
+short records[2] = { 0 };
 
-short pHue = 324, pSat = 100, pBright = 75;
+// Altro:
 
-Color
+//string gallery[GALLERYIMG + GALLERYMAX] = { 0 };
+short imgs = 0;
 
-c1 = MakeColor(223, 248, 206),
-c2 = MakeColor(134, 192, 108),
-c3 = MakeColor(49, 105, 80),
-c4 = MakeColor(7, 24, 34),
+// Chrono:
 
-cAnim = MakeColor(colFade, colFade, colFade),
+auto tStart = steady_clock::now();
+auto tNow = steady_clock::now();
 
-pColor = MakeColorHSB(pHue, pSat, pBright),
-pColor2 = MakeColorHSB(pHue, pSat, (pBright - 50));
+float timer = 0;
+long double programTimer = 0;
+float startTimer = 0;
+float lostTime = 0;
 
-// Costanti:
+// Cutscene:
 
-const short MAXEL = 8;
+short shake = 0, shakeX = 0, shakeY = 0, shakeS = 0;
+
+// Colori:
+
+Color cObj = MakeColorHSB(180, (150 + rand() % 106), (75 + rand() % 26));
+Color cBg = MakeColor(15, 15, 15);
+
+Color cT = Black, cUI = White;
+Color cAnim = MakeColor(colFade, colFade, colFade);
+
+Color pColor = MakeColorHSB(324, 100, 75);
+Color pColor2 = MakeColorHSB(324, 100, 25);
+Color pColor3 = MakeColorHSB(324, 100, 175);
 
 // MAPPE (MATRICI) //
 
 float objPos[2][MAXEL] = { 0 };
 char levelMap[20][20] = { 0 };
 short tilePos[2][MAXEL] = { 0 };
+short powerPos[2] = { 0 };
 
 void run()
 {
 	srand(time(NULL));
 
-	/*intro(false);
-	fadeIntro();
-	loadingBar();*/
+	if (false)
+	{
+		intro(false);
+		fadeIntro();
+		loadingBar();
+	}
+	
+	shake = rand() % 360;
 	mainMenu();
+}
+
+void updChrono()
+{
+	tNow = steady_clock::now();
+	auto delta = duration<double>(tNow - tStart);
+	programTimer = static_cast<long double>(delta.count());
 }
 
 void intro(bool inst)
 {
 	float x, y, dist = 50, rot = 315;
-	DrawString(ScrCenterX, 40, "Made with Immediate2D on", "Courier", 50, cAnim, true);
+	DrawString(ScrCenterX, 40, "Made with Immediate2D on", txtFont.c_str(), 50, cAnim, true);
+
+	float tmp = frameTime * 0.5 * !inst;
 
 	if (inst)
 	{
-		colFade--;
+		colFade -= 5;
 		cAnim = MakeColor(colFade, colFade, colFade);
 	}
 
@@ -198,14 +254,15 @@ void intro(bool inst)
 		DrawCircle(x - 110, y, 5, cAnim);
 		rot -= 4;
 
-		Wait(frameTime * !(inst) * 0.5);
+		Wait(tmp);
+		updChrono();
 	}
 
-	introPlus(0, inst);
-	introPlus(110, inst);
+	introPlus(0, inst, tmp);
+	introPlus(110, inst, tmp);
 }
 
-void introPlus(short offX, bool inst)
+void introPlus(short offX, bool inst, float tmp)
 {
 	int x = 0, y = 40;
 
@@ -213,7 +270,8 @@ void introPlus(short offX, bool inst)
 	{
 		DrawCircle(x + offX + ScrCenterX, y + ScrCenterY, 5, cAnim);
 		y -= 4;
-		Wait(frameTime * !(inst) * 0.5);
+		Wait(tmp);
+		updChrono();
 	}
 
 	x = -40;
@@ -223,7 +281,8 @@ void introPlus(short offX, bool inst)
 	{
 		DrawCircle(x + offX + ScrCenterX, y + ScrCenterY, 5, cAnim);
 		x += 4;
-		Wait(frameTime * !(inst) * 0.5);
+		Wait(tmp);
+		updChrono();
 	}
 }
 
@@ -232,6 +291,8 @@ void fadeIntro()
 	while (colFade > 0)
 	{
 		intro(true);
+		Wait(16);
+		updChrono(); 16;
 	}
 
 	Clear();
@@ -239,18 +300,57 @@ void fadeIntro()
 
 void loadingBar()
 {
-	const short M = 3;
-	string tips[M] = { 0 };
+	const short M = 12;
+	string tips[M] =
 
-	short n = rand() % M;
+	{
+		"Also try Ceometry Dash++\nby TheHectoret",
+		"This message is NOT rare",
+		"Mraw :3",
+		"L'esercizio genera successo",
+		"We love global variables",
+		"9 verra' a prenderti...",
+		"true = false;",
+		"Hey Alexa, divide by 0.",
+		"Boolean type is the best\nvariable type, change my mind",
+		"int num = num;",
+		"The next message is lying",
+		"This message is rare ;)"
+	};
 
-	DrawString(ScrCenterX, ScrCenterY, tips[n].c_str(), "Courier", 40, White, true);
-	Wait(2000);
-	Clear();
+	short tmp = 1 + (rand() % 100);
+	short n = (ceil(tmp / 11.0)) - 1;
+
+	DrawString(ScrCenterX, ScrCenterY + 100, tips[n].c_str(), txtFont.c_str(), 40, White, true);
+	DrawLine(100, ScrCenterY, IMM2D_WIDTH - 100, ScrCenterY, 60, White);
+	DrawLine(100, ScrCenterY, IMM2D_WIDTH - 100, ScrCenterY, 50, Black);
+
+	int x = 100;
+	short rTime = 89;
+
+	while (x < IMM2D_WIDTH - 100)
+	{
+		rTime = 200 + (rand() % 501);
+
+		Wait(rTime);
+		updChrono();
+
+		x += 50 + (rand() % 141);
+
+		if (x > IMM2D_WIDTH - 100)
+			x = IMM2D_WIDTH - 100;
+
+		DrawLine(100, ScrCenterY, x, ScrCenterY, 35, White);
+	}
+
+	Wait(910);
+	updChrono();
 }
 
 void mainMenu()
 {
+	Clear(cBg);
+
 	drawButton(ScrCenterX, 250, "Play");
 	drawButton(ScrCenterX, 400, "Options");
 	drawButton(ScrCenterX, 550, "Quit");
@@ -261,8 +361,7 @@ void mainMenu()
 	{
 	case 0:
 
-		control = true;
-		gameLobby();
+		startGame();
 		break;
 
 	case 1:
@@ -298,8 +397,12 @@ void globalBSize(Image b)
 short checkInputButton()
 {
 	short mX, mY;
+
 	while (true)
 	{
+		Wait(frameTime);
+		updChrono();
+
 		mX = MouseX();
 		mY = MouseY();
 
@@ -311,13 +414,6 @@ short checkInputButton()
 						return i;
 		}
 	}
-}
-
-void gameLobby()
-{
-	drawPerimeterMap(lobbyX, lobbyY);
-	drawMapObj(0, floor(lobbyX / 2), floor(lobbyY / 2));
-	gameLoop();
 }
 
 void drawPerimeterMap(short x, short y)
@@ -350,45 +446,310 @@ void drawMapObj(short map, short pX, short pY)
 	pMapX = pX;
 	pMapY = pY;
 
-	pLx = 80 * (pMapX - 1);
-	pLy = 80 * (pMapY - 1);
+	pFx = 80 * (pMapX - 1);
+	pFy = 80 * (pMapY - 1);
 
-	objPos[0][MAXEL - 1] = pLx / (10.0 * movSpeed);
-	objPos[1][MAXEL - 1] = pLy / (10.0 * movSpeed);
+	objPos[0][MAXEL - 1] = pFx / (10.0 * movSpeed);
+	objPos[1][MAXEL - 1] = pFy / (10.0 * movSpeed);
 
 	lBoxes = 0;
 
 	switch (map)
 	{
-	case 0:
-
-		addTile(2, 1, 1, 1, 'L');
-		addTile(lobbyX - 3, 1, 1, 1, 'C');
-		addTile(lobbyX / 2, 1, 1, 1, 'S');
-
-		pLx = 0;
-		pLy = 0;
-
-		break;
-
 	case 1:
 		
-		addTile(4, 4, 1, 1, '1');
-		addTile(2, 1, 1, 1, 'a');
+		addTile(5, 1, 1, 1, 'a');
 		addTile(1, 1, 1, 1, 'h');
 
-		createBox(4, 1);
+		createBox(3, 3);
 
 		break;
 
 	case 2:
 
-		addTile(3, 1, 5, 1, '1');
-		addTile(9, 7, 1, 1, 'a');
-		addTile(1, 7, 1, 1, 'b');
+		addTile(3, 1, 3, 1, '1');
+		addTile(1, 1, 1, 1, 'a');
+		addTile(7, 1, 1, 1, 'b');
+		addTile(4, 2, 1, 1, 'h');
+
+		createBox(3, 4);
+		createBox(5, 4);
+
+		break;
+
+	case 3:
+
+		addTile(3, 1, 3, 1, '1');
+		addTile(1, 1, 1, 1, 'a');
+		addTile(7, 1, 1, 1, 'b');
+		addTile(4, 2, 1, 1, 'h');
+
+		createBox(5, 4);
+		createBox(3, 4);
+
+		break;
+
+	case 4:
+
+		addTile(2, 1, 1, 1, 'a');
+		addTile(2, 8, 1, 1, 'h');
+
+		createBox(2, 7);
+
+		break;
+
+	case 5:
+
+		addTile(2, 1, 2, 1, '1');
+		addTile(5, 1, 2, 1, '1');
+		addTile(2, 7, 5, 1, '1');
+
+		addTile(1, 1, 1, 1, 'a');
+		addTile(7, 1, 1, 1, 'b');
+		addTile(1, 7, 1, 1, 'c');
+		addTile(7, 7, 1, 1, 'd');
+		addTile(4, 1, 1, 1, 'h');
 
 		createBox(3, 3);
-		createBox(7, 3);
+		createBox(5, 3);
+		createBox(3, 5);
+		createBox(5, 5);
+
+		break;
+
+	case 6:
+
+		addTile(1, 1, 3, 3, '1');
+		addTile(1, 7, 3, 3, '1');
+		addTile(7, 1, 3, 3, '1');
+		addTile(7, 7, 3, 3, '1');
+
+		addTile(2, 5, 1, 1, 'a');
+		addTile(5, 2, 1, 1, 'h');
+		addTile(8, 5, 1, 1, 'p');
+
+		createBox(5, 1);
+
+		break;
+
+	case 7:
+
+		addTile(1, 1, 4, 2, '1');
+		addTile(8, 1, 4, 2, '1');
+		addTile(6, 2, 1, 1, '1');
+
+		addTile(1, 3, 1, 1, 'a');
+		addTile(6, 1, 1, 1, 'h');
+		addTile(6, 3, 1, 1, 'p');
+		
+		createBox(11, 3);
+
+		break;
+
+	case 8:
+
+		addTile(2, 4, 1, 1, '1');
+		addTile(4, 4, 1, 1, '1');
+		addTile(6, 4, 1, 1, '1');
+		addTile(8, 4, 1, 1, '1');
+		addTile(10, 4, 1, 1, '1');
+
+		addTile(1, 4, 1, 1, 'a');
+		addTile(3, 4, 1, 1, 'b');
+		addTile(5, 4, 1, 1, 'c');
+		addTile(7, 4, 1, 1, 'd');
+		addTile(9, 4, 1, 1, 'e');
+		addTile(11, 4, 1, 1, 'f');
+		addTile(6, 2, 1, 1, 'h');
+
+		createBox(1, 2);
+		createBox(3, 2);
+		createBox(5, 2);
+		createBox(7, 2);
+		createBox(9, 2);
+		createBox(11, 2);
+
+		break;
+
+	case 9:
+
+		addTile(4, 1, 1, 1, 'a');
+		addTile(7, 4, 1, 1, 'b');
+		addTile(4, 7, 1, 1, 'c');
+		addTile(1, 4, 1, 1, 'd');
+		addTile(4, 4, 1, 1, 'h');
+
+		createBox(5, 4);
+		createBox(4, 5);
+		createBox(3, 4);
+		createBox(4, 3);
+
+		break;
+
+	case 10:
+
+		addTile(3, 3, 1, 1, '1');
+		addTile(6, 3, 1, 1, '1');
+		addTile(3, 6, 4, 1, '1');
+
+		addTile(3, 5, 1, 1, 'a');
+		addTile(6, 5, 1, 1, 'b');
+		addTile(1, 1, 1, 1, 'h');
+
+		createBox(6, 7);
+		createBox(3, 7);
+
+		break;
+
+	case 11:
+
+		addTile(3, 3, 2, 1, '1');
+		addTile(6, 3, 2, 1, '1');
+		addTile(3, 7, 2, 1, '1');
+		addTile(6, 7, 2, 1, '1');
+		addTile(3, 4, 1, 1, '1');
+		addTile(3, 6, 1, 1, '1');
+		addTile(7, 4, 1, 1, '1');
+		addTile(7, 6, 1, 1, '1');
+
+		addTile(3, 5, 1, 1, 'a');
+		addTile(5, 3, 1, 1, 'b');
+		addTile(7, 5, 1, 1, 'c');
+		addTile(5, 7, 1, 1, 'd');
+		addTile(5, 5, 1, 1, 'h');
+		addTile(9, 9, 1, 1, 'p');
+
+		createBox(2, 5);
+		createBox(5, 2);
+		createBox(8, 5);
+		createBox(5, 8);
+
+		break;
+
+	case 12:
+
+		addTile(4, 4, 5, 4, '1');
+
+		addTile(9, 7, 1, 1, 'a');
+		addTile(11, 7, 1, 1, 'b');
+		addTile(1, 7, 1, 1, 'h');
+		addTile(10, 7, 1, 1, 'p');
+
+		createBox(2, 6);
+		createBox(2, 5);
+
+		break;
+
+	case 13:
+
+		addTile(1, 1, 1, 6, '1');
+		addTile(3, 2, 3, 1, '1');
+		addTile(3, 3, 1, 4, '1');
+		addTile(5, 4, 1, 3, '1');
+		addTile(4, 6, 1, 1, '1');
+
+		addTile(1, 7, 1, 1, 'a');
+		addTile(4, 5, 1, 1, 'h');
+
+		createBox(5, 7);
+
+		break;
+
+	case 14:
+
+		addTile(1, 6, 9, 1, '1');
+		addTile(9, 3, 1, 3, '1');
+		addTile(3, 3, 6, 1, '1');
+
+		addTile(8, 5, 1, 1, 'a');
+		addTile(8, 4, 1, 1, 'h');
+
+		createBox(2, 7);
+
+		break;
+
+	case 15:
+
+		addTile(2, 2, 1, 1, 'a');
+		addTile(2, 4, 1, 1, 'b');
+		addTile(2, 6, 1, 1, 'c');
+		addTile(6, 2, 1, 1, 'd');
+		addTile(6, 4, 1, 1, 'e');
+		addTile(6, 6, 1, 1, 'f');
+		addTile(7, 7, 1, 1, 'h');
+
+		createBox(3, 3);
+		createBox(3, 4);
+		createBox(3, 5);
+		createBox(5, 3);
+		createBox(5, 4);
+		createBox(5, 5);
+
+		break;
+
+	case 16:
+
+		addTile(2, 6, 1, 1, 'a');
+		addTile(6, 2, 1, 1, 'b');
+		addTile(6, 6, 1, 1, 'c');
+		addTile(2, 2, 1, 1, 'd');
+		addTile(4, 4, 1, 1, 'e');
+		addTile(7, 7, 1, 1, 'h');
+
+		createBox(2, 2);
+		createBox(2, 6);
+		createBox(4, 4);
+		createBox(6, 2);
+		createBox(6, 6);
+
+		break;
+
+	case 17:
+
+		addTile(2, 3, 3, 2, '1');
+		addTile(1, 1, 4, 1, '1');
+		addTile(6, 1, 1, 1, '1');
+		addTile(6, 3, 1, 4, '1');
+
+		addTile(5, 1, 1, 1, 'a');
+		addTile(6, 2, 1, 1, 'h');
+
+		createBox(5, 2);
+
+		break;
+
+	case 18:
+
+		addTile(3, 3, 1, 5, '1');
+		addTile(5, 3, 1, 5, '1');
+		addTile(7, 3, 1, 5, '1');
+
+		addTile(6, 3, 1, 1, 'a');
+		addTile(6, 7, 1, 1, 'b');
+		addTile(6, 5, 1, 1, 'h');
+		addTile(9, 1, 1, 1, 'p');
+
+		createBox(2, 5);
+		createBox(6, 8);
+
+		break;
+
+	case 19:
+
+		addTile(4, 2, 1, 1, 'a');
+		addTile(6, 3, 1, 1, 'b');
+		addTile(6, 5, 1, 1, 'c');
+		addTile(4, 6, 1, 1, 'd');
+		addTile(2, 5, 1, 1, 'e');
+		addTile(2, 3, 1, 1, 'f');
+		addTile(4, 4, 1, 1, 'h');
+
+		createBox(2, 2);
+		createBox(2, 4);
+		createBox(2, 6);
+		createBox(6, 2);
+		createBox(6, 4);
+		createBox(6, 6);
 
 		break;
 	}
@@ -396,6 +757,8 @@ void drawMapObj(short map, short pX, short pY)
 
 void addTile(short x, short y, short w, short h, char tile)
 {
+	short tmp = tile - 96;
+
 	for (short i = x; i < (x + w); i++)
 	{
 		for (short j = y; j < (y + h); j++)
@@ -404,12 +767,19 @@ void addTile(short x, short y, short w, short h, char tile)
 		}
 	}
 
-	short tmp = tile - 96;
-
-	if (tmp > 0 && tmp < (MAXEL + 1))
+	if (tile != 'p')
 	{
-		tilePos[0][tmp - 1] = x;
-		tilePos[1][tmp - 1] = y;
+		if (tmp > 0 && tmp < (MAXEL + 1))
+		{
+			tilePos[0][tmp - 1] = x;
+			tilePos[1][tmp - 1] = y;
+		}
+	}
+
+	else
+	{
+		powerPos[0] = x;
+		powerPos[1] = y;
 	}
 }
 
@@ -419,24 +789,6 @@ void createBox(short x, short y)
 
 	objPos[0][lBoxes - 1] = (x + 1);
 	objPos[1][lBoxes - 1] = (y + 1);
-}
-
-void gameLoop()
-{
-	while (!gameStart)
-	{
-		char Input = LastKey();
-		pFrame += pMoving;
-		eyeFrame++;
-
-		playerActions(control, Input);
-
-		drawDebug(true);
-		Wait(frameTime);
-		Clear(c4);
-	}
-
-	startGame();
 }
 
 void pMovement(char m)
@@ -525,10 +877,76 @@ bool checkBoxColl()
 bool canBoxMove()
 {
 	short tmpX = pMapX + (2 * movX), tmpY = pMapY + (2 * movY);
-	bool move = (levelMap[tmpX][tmpY] == '1') ? false : true;
-	bMoving = move;
+	char tmp = levelMap[tmpX][tmpY];
+	
+	bool move = true;
 
+	if (pulling)
+	{
+		move = false;
+	}
+
+	else
+	{
+		for (int i = 0; i < MAXEL - 2; i++)
+		{
+			if (tmp == '1')
+			{
+				move = false;
+				break;
+			}
+
+			else if (objPos[0][i] == tmpX + 1 && objPos[1][i] == tmpY + 1)
+			{
+				move = false;
+				break;
+			}
+
+			else
+			{
+				move = true;
+			}
+		}
+	}
+
+	bMoving = move;
 	return move;
+}
+
+short checkPullBox(bool pull)
+{
+	short pullBox = -1;
+	short pullDir = 0;
+	short tmpX = 0, tmpY = 0;
+
+	if (pull)
+	{
+		for (short i = 0; i < 4; i++)
+		{
+			pullDir = 90 * i;
+
+			tmpX = cos(Radians(pullDir));
+			tmpY = sin(Radians(pullDir));
+
+			for (short j = 0; j < MAXEL - 1; j++)
+			{
+				if (pMapX + tmpX + 1 == objPos[0][j] && pMapY + tmpY + 1 == objPos[1][j])
+				{
+					pullBox = j;
+					uniqueDir = pullDir;
+
+					break;
+				}
+			}
+		}
+	}
+
+	else
+	{
+		pulling = false;
+	}
+	
+	return pullBox;
 }
 
 void playerActions(bool c, char in)
@@ -540,31 +958,74 @@ void playerActions(bool c, char in)
 		case 'W':
 		case 'w':
 
-			pMovement('d');
+			if (uniqueMove == 'w' || uniqueMove == ' ')
+			{
+				pMovement('d');
+			}
+
 			break;
 
 		case 'A':
 		case 'a':
 
-			pMovement('l');
+			if (uniqueMove == 'a' || uniqueMove == ' ')
+			{
+				pMovement('l');
+			}
+
 			break;
 
 		case 'D':
 		case 'd':
 
-			pMovement('r');
+			if (uniqueMove == 'd' || uniqueMove == ' ')
+			{
+				pMovement('r');
+			}
+
 			break;
 
 		case 'S':
 		case 's':
 
-			pMovement('u');
+			if (uniqueMove == 's' || uniqueMove == ' ')
+			{
+				pMovement('u');
+			}
+
 			break;
 
 		case 'E':
 		case 'e':
+		
+			if (!pulling && !hasPulled)
+			{
+				pulling = true;
+				pulledBox = checkPullBox(canPull);
 
-			pAction();
+				if (pulledBox < 0)
+				{
+					pulling = false;
+				}
+			}
+
+			else
+			{
+				uniqueDir = -1;
+				dir += 180 * (!hasPulled);
+				dir = dir % 360;
+
+				pulling = false;
+				hasPulled = true;
+			}	
+
+			break;
+
+		case 'r':
+		case 'R':
+
+			reset = true;
+			control = false;
 			break;
 
 		default:
@@ -575,14 +1036,24 @@ void playerActions(bool c, char in)
 
 		if (pFrame < movSpeed && pMoving)
 		{	
-			pLx += (tileSz * movX) / movSpeed;
-			pLy += (tileSz * movY) / movSpeed;
+			pFx += (tileSz * movX) / movSpeed;
+			pFy += (tileSz * movY) / movSpeed;
 
-			objPos[0][box] += ((float)bMoving * movX / movSpeed);
-			objPos[1][box] += ((float)bMoving * movY / movSpeed);
+			if (!pulling)
+			{
+				objPos[0][box] += ((float)bMoving * movX / movSpeed);
+				objPos[1][box] += ((float)bMoving * movY / movSpeed);
+			}
 
-			objPos[0][MAXEL - 1] = pLx / (10.0 * movSpeed);
-			objPos[1][MAXEL - 1] = pLy / (10.0 * movSpeed);
+			else
+			{
+				objPos[0][pulledBox] += 1.0 * movX / movSpeed;
+				objPos[1][pulledBox] += 1.0 * movY / movSpeed;
+			}
+
+			objPos[0][MAXEL - 1] = pFx / (10.0 * movSpeed);
+			objPos[1][MAXEL - 1] = pFy / (10.0 * movSpeed);
+			
 		}
 
 		else
@@ -598,61 +1069,65 @@ void playerActions(bool c, char in)
 		}
 	}
 
-	drawPlayer(in);
-
-	if (in == Esc)
+	switch (uniqueDir)
 	{
-		menu = 0;
-		control = true;
-	}
+	case 0:
 
-	switch (menu)
-	{
-	case 1:
-
-		DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c1);
+		uniqueMove = 'a';
 		break;
 
-	case 2:
+	case 90:
 
-		DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c1);
+		uniqueMove = 'w';
+		break;
+
+	case 180:
+
+		uniqueMove = 'd';
+		break;
+
+	case 270:
+
+		uniqueMove = 's';
 		break;
 
 	default:
 
+		uniqueMove = ' ';
 		break;
 	}
+
+	drawPlayer(in, pMoving);
 }
 
-void drawPlayer(char dir)
+void drawPlayer(char dir, bool moving)
 {
-	short x = ScrCenterX + pLx - (tileSz / 2) - pOffX;
-	short y = ScrCenterY + pLy - (tileSz / 2) - pOffY;
+	short x = ScrCenterX + pFx - (tileSz / 2) - pOffX;
+	short y = ScrCenterY + pFy - (tileSz / 2) - pOffY;
 
-	DrawRectangle(x, y, tileSz, tileSz, pColor);
-	playerEyes(dir, x, y);
+	DrawRectangle(x, y, tileSz, tileSz, pColor, pColor3);
+	playerEyes(dir, x, y, moving);
 }
 
-void playerEyes(char in, short x, short y)
+void playerEyes(char in, short x, short y, bool m)
 {
-	short offx = 6 * cos(Radians(dir));
-	short offy = 6 * sin(Radians(dir));
+	short eyeDir = (uniqueDir < 0) ? dir + (180 * pulling) : uniqueDir;
 
+	short offx = 6 * cos(Radians(eyeDir));
+	short offy = 6 * sin(Radians(eyeDir));
+	
 	short eyeX = x + (tileSz / 2.0), eyeY = y + (tileSz / 2.0);
 	short blinkWait = 70;
 
-	if (dir < 0)
-	{
-		offx = 0;
-		offy = 0;
-	}
+	offx = (dir < 0) ? 0 : offx;
+	offy = (dir < 0) ? 0 : offy;
 
 	if (eyeFrame > blinkWait)
 	{
 		DrawLine(eyeX + offx - 28, eyeY + offy, eyeX + offx - 16, eyeY + offy, 7, pColor2);
 		DrawLine(eyeX + offx + 28, eyeY + offy, eyeX + offx + 16, eyeY + offy, 7, pColor2);
 
-		if (eyeFrame > blinkWait + 7)
+		if (eyeFrame > blinkWait + 5)
 			eyeFrame = 0;
 	}
 
@@ -665,47 +1140,30 @@ void playerEyes(char in, short x, short y)
 
 void checkTile()
 {
-	if (levelMap[pMapX][pMapY] == 'L')
+	switch (levelMap[pMapX][pMapY])
 	{
-		UIinputReq("E", "Open Leaderboards", 200);
-	}
+	case 'p':
 
-	else if (levelMap[pMapX][pMapY] == 'C')
-	{
-		UIinputReq("E", "Open Credits", 200);
-	}
+		canPull = true;
 
-	else if (levelMap[pMapX][pMapY] == 'S')
-	{
-		UIinputReq("E", "Start Game", 200);
+		short tmpX = powerPos[0], tmpY = powerPos[1];
+
+		levelMap[tmpX][tmpY] = ' ';
+
+		powerPos[0] = 0;
+		powerPos[1] = 0;
+
+		break;
 	}
 }
 
 void UIinputReq(string button, string txt, short b)
 {
-	DrawRectangle(b, IMM2D_HEIGHT - b, IMM2D_WIDTH - (2 * b), (0.75 * b), c3);
-	DrawRectangle(b + (0.1 * b), IMM2D_HEIGHT - b + (0.1 * b), (0.55 * b), (0.55 * b), 0U, c1);
+	DrawRectangle(b, IMM2D_HEIGHT - b, IMM2D_WIDTH - (2 * b), (0.75 * b), cUI);
+	DrawRectangle(b + (0.1 * b), IMM2D_HEIGHT - b + (0.1 * b), (0.55 * b), (0.55 * b), 0U, White);
 
-	DrawString(b + (0.025 * b), IMM2D_HEIGHT - b, button.c_str(), "Courier", (b / 2), c1);
-	DrawString((1.7 * b), IMM2D_HEIGHT - (0.8 * b), txt.c_str(), "Courier", (b / 6), c1);
-}
-
-void pAction()
-{
-	if (levelMap[pMapX][pMapY] == 'L')
-	{
-		menu = openMenu(1);
-	}
-
-	else if (levelMap[pMapX][pMapY] == 'C')
-	{
-		menu = openMenu(2);
-	}
-
-	else if (levelMap[pMapX][pMapY] == 'S')
-	{
-		gameStart = true;
-	}
+	DrawString(b + (0.025 * b), IMM2D_HEIGHT - b, button.c_str(), txtFont.c_str(), (b / 2), White);
+	DrawString((1.7 * b), IMM2D_HEIGHT - (0.8 * b), txt.c_str(), txtFont.c_str(), (b / 6), White);
 }
 
 short openMenu(short m)
@@ -719,14 +1177,26 @@ void startGame()
 	short l = 1;
 	short mW = 0, mH = 0;
 
+	bool tmpR = false;
 	bool nextLvl = false;
+
+	startTimer = programTimer;
 
 	while (true)
 	{
 		nextLvl = false;
 		short progress = 0;
 
-		fullTransition();
+		if (l != 2)
+		{
+			fullTransition(tmpR, l);
+		}
+
+		else
+		{
+			startCutscene(1);
+		}
+		
 		mapInfo(mW, mH, l);
 		loadLevel(l, mW, mH);
 		
@@ -740,15 +1210,38 @@ void startGame()
 			drawMap(mW, mH);
 			playerActions(control, Input);
 
+			if (reset)
+			{
+				nextLvl = true;
+				continue;
+			}
+
 			nextLvl = levelProgress(progress);
-			drawUI(progress, lBoxes);
+			drawUI(progress, lBoxes, l);
+
+			// addGallery(Input);
+
 			drawDebug(true);
 
-			if (nextLvl)
-				Wait(1000);
+			if (Input == 'l' || Input == 'L')
+			{
+				nextLvl = true;
+				l = 18;
+			}
 
+			if (nextLvl)
+			{
+				Wait(1000);
+				updChrono();
+			}
+				
 			nextFrame();
 		}
+
+		tmpR = reset;
+
+		l -= reset;
+		reset = false;
 
 		l++;
 		clearMap(mW, mH);
@@ -781,8 +1274,12 @@ void clearMap(short mW, short mH)
 
 void nextFrame()
 {
+	timer = 1 + programTimer - startTimer - lostTime;
+
 	Wait(frameTime);
-	Clear(c4);
+	updChrono();
+
+	Clear(cBg);
 }
 
 void mapInfo(short &mW, short &mH, short l)
@@ -796,8 +1293,75 @@ void mapInfo(short &mW, short &mH, short l)
 		break;
 
 	case 2:
+	case 3:
 
 		mW = 9;
+		mH = 7;
+		break;
+
+	case 4:
+
+		mW = 5;
+		mH = 10;
+		break;
+
+	case 5:
+	case 9:
+	case 15:
+	case 16:
+	case 19:
+
+		mW = 9;
+		mH = 9;
+		break;
+
+	case 6:
+	case 11:
+	case 18:
+
+		mW = 11;
+		mH = 11;
+		break;
+
+	case 7:
+
+		mW = 13;
+		mH = 5;
+		break;
+
+	case 8:
+
+		mW = 13;
+		mH = 6;
+		break;
+
+	case 10:
+
+		mW = 10;
+		mH = 10;
+		break;
+
+	case 12:
+
+		mW = 13;
+		mH = 9;
+		break;
+
+	case 13:
+
+		mW = 8;
+		mH = 9;
+		break;
+
+	case 14:
+
+		mW = 13;
+		mH = 10;
+		break;
+
+	case 17:
+
+		mW = 8;
 		mH = 7;
 		break;
 	}
@@ -826,45 +1390,95 @@ bool levelProgress(short &progress)
 	return end;
 }
 
-void drawUI(short p, short tot)
-{
+void drawUI(short p, short tot, short lvl)
+{	
 	string UI1 = to_string(p) + "/" + to_string(tot + 1);
-	DrawString(ScrCenterX, 50, UI1.c_str(), "Courier", 50, White, true);
+	DrawString(ScrCenterX, 50, UI1.c_str(), txtFont.c_str(), 50, White, true);
+
+	int tmp1 = floor(timer * 10);
+	int tmp2 = tmp1 - (floor(tmp1 / 10.0) * 10);
+	int tmp3 = (tmp1 - tmp2) / 10;
+
+	string UI2 = to_string(tmp3) + "." + to_string(tmp2);
+	DrawString(50, 50, UI2.c_str(), txtFont.c_str(), 50, White);
+
+	string UI3 = to_string(lvl) + "/" + to_string(LEVELS);
+	DrawString(50, 120, UI3.c_str(), txtFont.c_str(), 50, White);
 }
 
-void transition(short i)
+void transition(short i, bool c)
 {
-	DrawLine(0, 0, IMM2D_WIDTH, 0, abs(trSize - i), c3);
-	DrawLine(0, IMM2D_HEIGHT, IMM2D_WIDTH, IMM2D_HEIGHT, abs(trSize - i), c3);
-	DrawLine(0, 0, 0, IMM2D_HEIGHT, abs(trSize - i), c3);
-	DrawLine(IMM2D_WIDTH, 0, IMM2D_WIDTH, IMM2D_HEIGHT, abs(trSize - i), c3);
+	//DrawLine(0, 0, IMM2D_WIDTH, 0, abs(trSize - i), cT);
+	//DrawLine(0, IMM2D_HEIGHT, IMM2D_WIDTH, IMM2D_HEIGHT, abs(trSize - i), cT);
+	//DrawLine(0, 0, 0, IMM2D_HEIGHT, abs(trSize - i), cT);
+	//DrawLine(IMM2D_WIDTH, 0, IMM2D_WIDTH, IMM2D_HEIGHT, abs(trSize - i), cT);
+
+	if (c)
+	{
+		DrawCircle(ScrCenterX, ScrCenterY, i, cT);
+		DrawCircle(ScrCenterX, ScrCenterY, (i - 50), cBg);
+	}
+
+	else
+	{
+		DrawCircle(ScrCenterX, ScrCenterY, i, cBg);
+	}
 
 	Wait(frameTime);
+	updChrono();
 }
 
-void fullTransition()
+void fullTransition(bool reset, short l)
 {
-	control = false;
+	auto tTstart = steady_clock::now();
+	auto second = 1s;
 
-	while (border > 0)
+	float n = sqrt((IMM2D_HEIGHT * IMM2D_HEIGHT) + (IMM2D_WIDTH * IMM2D_WIDTH));
+
+	short border = floor(n);
+	short trSize = floor(n);
+
+	if (!reset)
 	{
-		border -= 50;
-		transition(border);
+		control = false;
+
+		while (border > 0)
+		{
+			border -= 50;
+			transition(border, true);
+		}
+
+
+		Clear(cT);
+		randomColors(l);
+
+		Wait(500);
+
+		while (border < IMM2D_HEIGHT)
+		{
+			border += 50;
+			transition(border, false);
+		}
+
+		border = floor(n);
+		trSize = floor(n);
 	}
 
-	Clear(c3);
-	Wait(500);
-
-	while (border < IMM2D_HEIGHT)
-	{
-		border += 50;
-		transition(border);
-		Clear(c4);
-	}
-
-	border = IMM2D_HEIGHT;
-	trSize = IMM2D_HEIGHT;
+	dir = -1;
 	control = true;
+
+	canPull = false;
+	pulling = false;
+	hasPulled = false;
+
+	uniqueDir = -1;
+	pulledBox = -1;
+
+	auto tTend = steady_clock::now();
+	auto delta = duration<double>(tTend - tTstart + second);
+	float extraTime = static_cast<float>(delta.count());
+
+	lostTime += extraTime;
 }
 
 void openOptions()
@@ -872,26 +1486,134 @@ void openOptions()
 
 }
 
-void loadLevel(short l, short mW, short mH)
+/*void addGallery(char in)
 {
+	short pos = imgs + GALLERYIMG;
+
+	if (imgs < GALLERYMAX)
+	{
+		SaveImage(pos);
+
+		gallery[pos] = "image_" + to_string(pos) + ".png";
+		imgs++;
+	}
+}*/
+
+void randomColors(short l)
+{
+	short objHue = rand() % 360;
+
 	switch (l)
 	{
-	case 0:
+	case 19:
 
-		drawPerimeterMap(lobbyX, lobbyY);
-		drawMapObj(0, floor(lobbyX / 2), floor(lobbyY / 2));
+		objHue = 30;
 		break;
+	}
 
+	cObj = MakeColorHSB(objHue, 255, 175);
+	cBg = MakeColorHSB(objHue, 255, 50);
+}
+
+void loadLevel(short l, short mW, short mH)
+{
+	drawPerimeterMap(mW, mH);
+
+	switch (l)
+	{
 	case 1:
 
-		drawPerimeterMap(7, 7);
-		drawMapObj(1, 3, 3);
+		drawMapObj(l, 3, 5);
 		break;
 
 	case 2:
 
-		drawPerimeterMap(mW, mH);
-		drawMapObj(2, 5, 5);
+		drawMapObj(l, 4, 5);
+		break;
+
+	case 3:
+
+		drawMapObj(l, 4, 5);
+		break;
+
+	case 4:
+
+		drawMapObj(l, 2, 2);
+		break;
+
+	case 5:
+
+		drawMapObj(l, 4, 4);
+		break;
+
+	case 6:
+
+		drawMapObj(l, 5, 8);
+		break;
+
+	case 7:
+
+		drawMapObj(l, 2, 3);
+		break;
+
+	case 8:
+
+		drawMapObj(l, 1, 1);
+		break;
+
+	case 9:
+
+		drawMapObj(l, 4, 4);
+		break;
+
+	case 10:
+
+		drawMapObj(l, 8, 8);
+		break;
+
+	case 11:
+
+		drawMapObj(l, 1, 1);
+		break;
+
+	case 12:
+
+		drawMapObj(l, 2, 7);
+		break;
+
+	case 13:
+
+		drawMapObj(l, 2, 7);
+		break;
+
+	case 14:
+
+		drawMapObj(l, 1, 8);
+		break;
+
+	case 15:
+
+		drawMapObj(l, 4, 4);
+		break;
+
+	case 16:
+
+		drawMapObj(l, 1, 1);
+		break;
+
+	case 17:
+
+		drawMapObj(l, 4, 2);
+		break;
+
+	case 18:
+
+		drawMapObj(l, 1, 1);
+		break;
+
+	case 19:
+
+		drawMapObj(l, 4, 4);
 		break;
 	}
 }
@@ -901,10 +1623,10 @@ void drawMap(short w, short h)
 	pOffX = tileSz * w / 2.0;
 	pOffY = tileSz * h / 2.0;
 
-	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, tileSz * w, tileSz, c2);
-	DrawRectangle(ScrCenterX - pOffX, ScrCenterY + pOffY - tileSz, tileSz * w, tileSz, c2);
-	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, tileSz, tileSz * h, c2);
-	DrawRectangle(ScrCenterX + pOffX - tileSz, ScrCenterY - pOffY, tileSz, tileSz * h, c2);
+	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, tileSz * w, tileSz, cObj);
+	DrawRectangle(ScrCenterX - pOffX, ScrCenterY + pOffY - tileSz, tileSz * w, tileSz, cObj);
+	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, tileSz, tileSz * h, cObj);
+	DrawRectangle(ScrCenterX + pOffX - tileSz, ScrCenterY - pOffY, tileSz, tileSz * h, cObj);
 
 	drawTiles(w, h);
 
@@ -921,7 +1643,10 @@ void drawBoxes(short w, short h)
 		short x = ScrCenterX - (tileSz * w / 2.0) + (tileSz * objPos[0][i]) - (tileSz);
 		short y = ScrCenterY - (tileSz * h / 2.0) + (tileSz * objPos[1][i]) - (tileSz);
 
-		DrawRectangle(x, y, tileSz, tileSz, Yellow);
+		Color cBox = MakeColorHSB((45 * i), 255, 255);
+		Color cBoxOut = MakeColorHSB((45 * i), 255, 55);
+
+		DrawRectangle(x, y, tileSz, tileSz, cBox, cBoxOut);
 		drawBoxDots(x, y, i);
 	}
 }
@@ -995,6 +1720,11 @@ void drawBoxDots(short x, short y, short i)
 
 void drawTiles(short w, short h)
 {
+	string txt = "";
+	bool tileSpecial = false;
+	short tmp = 0;
+	Image objImg = LoadImage("test.png");
+
 	for (int i = 1; i < (w - 1); i++)
 	{
 		for (int j = 1; j < (h - 1); j++)
@@ -1003,7 +1733,7 @@ void drawTiles(short w, short h)
 			{
 			case '1':
 
-				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, c2);
+				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, cObj);
 				break;
 			
 			case 'a':
@@ -1015,10 +1745,10 @@ void drawTiles(short w, short h)
 			case 'g':
 			case 'h':
 
-				short tmp = levelMap[i][j] - 96;
-				string txt = to_string(tmp);
+				tmp = levelMap[i][j] - 96;
+				txt = to_string(tmp);
 
-				bool tileSpecial = false;
+				tileSpecial = false;
 
 				if (levelMap[i][j] == 'g')
 				{
@@ -1028,7 +1758,7 @@ void drawTiles(short w, short h)
 
 				else if (levelMap[i][j] == 'h')
 				{
-					txt = "°   °";
+					txt = "•   •";
 					tileSpecial = true;
 				}
 
@@ -1036,11 +1766,105 @@ void drawTiles(short w, short h)
 					tileSpecial = false;
 					
 				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, 0U, White);
-				DrawString(ScrCenterX - pOffX + (i * tileSz) + (0.5 * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tileSpecial), txt.c_str(), "Courier", (0.8 * tileSz) * (0.5 + (0.5 * !tileSpecial)), White, true);
+				DrawString(ScrCenterX - pOffX + (i * tileSz) + (0.5 * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tileSpecial), txt.c_str(), txtFont.c_str(), (0.8 * tileSz) * (0.5 + (0.5 * !tileSpecial)), White, true);
+				break;
+
+			case 'p':
+
+				DrawImage(ScrCenterX - pOffX + (powerPos[0] * tileSz), ScrCenterY - pOffY + (powerPos[1] * tileSz), objImg);
 				break;
 			}
 		}
 	}
+}
+
+void startCutscene(short n)
+{
+	long double t = programTimer;
+	long double wF = 1000.0 / 13.0;
+
+	short cx = 0, cy = 0;
+	short UIsize = 66;
+	bool drawUI = true;
+
+	Color bg = cBg;
+	float x = -166.5;
+
+	while (t > R)
+	{
+		t -= R;
+	}
+
+	long double r = 500 + 1000.0 * abs(R - t);
+	Wait(r);
+	
+	Image g = LoadImage("cutscene.gif");
+
+	double tEvent = 0;
+	auto cutClockS = steady_clock::now();
+
+	while (true)
+	{
+		auto cutClockE = steady_clock::now();
+		auto delta = duration_cast<seconds>(cutClockE - cutClockS);
+		tEvent = static_cast<double>(delta.count());
+
+		drawUI = eventCutscene(tEvent, bg, cx, cy);
+
+		DrawImage((x + cx + shakeX), (cy + shakeY), g);
+
+		if (drawUI)
+		{
+			DrawRectangle(0, 0, IMM2D_WIDTH, UIsize, cT);
+			DrawRectangle(0, IMM2D_HEIGHT - UIsize, IMM2D_WIDTH, UIsize, cT);
+		}
+
+		else
+		{
+			DrawRectangle(0, IMM2D_HEIGHT - UIsize, 50, UIsize, cT);
+		}
+		
+		Wait(wF);
+		tEvent += wF;
+
+		Clear(bg);
+	}
+}
+
+bool eventCutscene(short time, Color& bg, short& cx, short &cy)
+{
+	bool b = false;
+	double t = time;
+
+	if (t >= 13.6)
+	{
+		cx = -250;
+		cy = -100;
+		return false;
+	}
+
+	else if (t >= 9)
+	{
+		bg = Black;
+		return false;
+	}
+
+	else if (t >= 3 && t <= 5.5)
+	{
+		b = (t <= 4.25) ? true : false;
+		shakeCutscene(b);
+	}
+
+	return true;
+}
+
+void shakeCutscene(bool s)
+{
+	shake += (135 + (rand() % 91));
+	shakeS += (2 * s) - 1;
+
+	shakeX = shakeS * cos(Radians(shake));
+	shakeY = shakeS * sin(Radians(shake));
 }
 
 void drawDebug(bool show)
@@ -1052,12 +1876,13 @@ void drawDebug(bool show)
 		for (int i = 0; i < MAXEL; i++)
 		{
 			debug += "\nBox" + to_string(i + 1) + ": " + to_string(objPos[0][i]) + ", " + to_string(objPos[1][i]);
-			debug += "\nTile" + to_string(i + 1) + ": " + to_string(tilePos[0][i]) + ", " + to_string(tilePos[1][i]) + "\n";
+			debug += "\nTile" + to_string(i + 1) + ": " + to_string(tilePos[0][i]) + ", " + to_string(tilePos[1][i]);
 		}
+		
+		debug += "\npL: " + to_string(pFx) + ", " + to_string(pFy);
+		debug += "\n" + to_string(canPull) + to_string(pulling) + to_string(pulledBox) + " " + to_string(uniqueDir);
+		debug += "\n" + to_string(programTimer) + " " + to_string(lostTime);
 
-		
-		debug += "\npL: " + to_string(pLx) + ", " + to_string(pLy);
-		
-		DrawString(0, 0, debug.c_str(), "Arial", 15, c1);
+		DrawString(0, 0, debug.c_str(), "Arial", 15, White);
 	}
 }
