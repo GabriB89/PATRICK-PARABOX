@@ -1,39 +1,43 @@
-# # # PATRICK-PARABOX
+# PATRICK-PARABOX
 
-# # IL GIOCO
+# ! DISCLAIMER !
 
-Lo scopo del gioco è spostare le varie scatole e il giocatore nelle caselle riquadrate.
+This is NOT the original game!
 
-Le scatole vanno spostate spingendole.
+This is a fan-made project for school. The original game was made by Patrick Traynor, so all credits goes to him.
 
-Le scatole saranno dei dadi con valori diversi sopra, quindi bisogna spostarle nella cella giusta.
+Also I tried to not recreate the game exactly how it is (for example, the levels are different from the ones from the real game).
 
-# # COSA AGGIUNGERE
+This game was realized with the help of C++ and Immediate2d.
 
-1. Movimento Giocatore
+# HOW TO PLAY
 
-2. Capacità di spostare le Scatole
+You control this little square.
 
-3. Mappa e Collisioni
+The player can push the boxes in their own cells. The player also needs to go in his own cell. 
 
-4. LIVELLO FINALE: Puzzle abbastanza lungo da risolvere con un tempo limite
+This game has multiple levels in it.
 
+# WHAT'S IN THE GAME
 
+1. Player Movement
+2. Moving Boxes
+3. 20 Levels
+   
+# SOME NEW FEATURES
 
-# # MENU OPZIONI
+a. In the original game, boxes can only be pushed. But now, in some levels, you can find and object that allows you to pull a box.
 
-a. Sistema di FPS (Meno rischio di de-sync)
+b. Gallery: A Little menu showing some pictures that can be taken from the game.
 
-b. Skin Giocatore
+c. Timer: Try to beat the levels as fast as possible to get a new record!
 
-c. Musica e suoni
+# CONTROLS
 
+• WASD: Player Movement.
 
+• E (when near a box): Starts pulling It (only of you got the object).
 
-# # ALTRE FEATURE
+• E (when you're already pulling a box): stop pulling it.
 
-1. Strumento che consente di tirare le scatole al posto di spingerle
-
-2. Crediti e Leaderboards
-
-3.  Sistema di cronometro (Per il Livello Finale e le Leaderboards)  
+• P: Take a screenshot of the game (The screenshot Will be saved on your desktop, of you want to move It, you Need to move It manually!).
