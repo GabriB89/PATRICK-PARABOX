@@ -420,7 +420,7 @@ void mainMenu()
 	Color cHat = MakeColor(26, 10, 23);
 
 	Clear(cBg);
-	Image bg = LoadImage("menuBg.png");
+	Image bg = LoadImage("./images/menuBg.png");
 
 	DrawImage(0, 0, bg);
 	drawRecords(tmp);
@@ -467,7 +467,7 @@ void mainMenu()
 
 			else
 			{
-				string nHat = "hat" + to_string(hat) + ".png";
+				string nHat = "./images/hats/hat" + to_string(hat) + ".png";
 				pHat = LoadImage(nHat.c_str());
 
 				if (hat < 4 || (hat > 5 && hat < 14 && hat != 10) || (hat > 15 && hat < 19))
@@ -539,8 +539,8 @@ void mainMenu()
 
 void drawButton(short x, short y, string b)
 {
-	string bType = b;
-	bType += "Button.png";
+	string bType = "./images/buttons/";
+	bType += b + "Button.png";
 
 	Image bImg = LoadImage(bType.c_str());
 
@@ -819,10 +819,10 @@ void drawMapObj(short map, short pX, short pY)
 
 	case 9:
 
-		addTile(4, 1, 1, 1, 'a');
-		addTile(7, 4, 1, 1, 'b');
-		addTile(4, 7, 1, 1, 'c');
-		addTile(1, 4, 1, 1, 'd');
+		addTile(7, 4, 1, 1, 'a');
+		addTile(4, 7, 1, 1, 'b');
+		addTile(1, 4, 1, 1, 'c');
+		addTile(4, 1, 1, 1, 'd');
 		addTile(4, 4, 1, 1, 'h');
 
 		createBox(5, 4);
@@ -882,7 +882,7 @@ void drawMapObj(short map, short pX, short pY)
 		addTile(10, 7, 1, 1, 'p');
 
 		createBox(2, 6);
-		createBox(2, 5);
+		createBox(2, 7);
 
 		break;
 
@@ -1540,7 +1540,7 @@ void checkTile()
 
 void startGame()
 {
-	short l = 1;
+	short l = 12;
 	short mW = 0, mH = 0;
 
 	bool tmpR = false;
@@ -1946,7 +1946,7 @@ void drawUI(short p, short tot, short lvl)
 		"All faces",
 		"Plus",
 		"Make it happy!",
-		"Target: locked",
+		"Symmetry",
 		"Another Corridor",
 		"G",
 		"Another... corridor?",
@@ -2187,7 +2187,7 @@ void drawGallery(short &g, short P)
 	if (g > (P - 1))
 		g = 0;
 
-	string imm = "gallery" + to_string(g + 1) + ".png";
+	string imm = "./images/gallery/gallery" + to_string(g + 1) + ".png";
 	Image gImg = LoadImage(imm.c_str());
 
 	short offX = (IMM2D_WIDTH - ImageWidth(gImg)) / 2.0;
@@ -2289,7 +2289,7 @@ void loadLevel(short l, short mW, short mH)
 
 	case 12:
 
-		drawMapObj(l, 2, 7);
+		drawMapObj(l, 3, 7);
 		break;
 
 	case 13:
@@ -2512,14 +2512,14 @@ void startCutscene(short n)
 	Color cU = cBg;
 
 	float x = -166.5;
-	Image l = LoadImage("loading.gif");
+	Image l = LoadImage("./images/cutscenes/loading.gif");
 
 	float tmp = 0;
 	long double tT = 0, r = 0, loopTime = 0;
 	short win = -591;
 	short credits = 0;
 
-	Image g = LoadImage("cutscene.gif");
+	Image g = LoadImage("./images/cutscenes/cutscene.gif");
 
 	double tEvent = 0;
 	auto cutClockS = steady_clock::now();
