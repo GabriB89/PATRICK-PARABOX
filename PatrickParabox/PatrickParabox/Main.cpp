@@ -1,4 +1,4 @@
-// DEFINIZIONI//
+// DEFINIZIONI E LIBRERIE //
 
 #define IMM2D_IMPLEMENTATION
 
@@ -16,9 +16,13 @@ using namespace std;
 using namespace std::chrono;
 using Image = int;
 
+
+
 // PROTOTIPI DI FUNZIONI //
 
-// Startup:
+
+
+// STARTUP:
 
 void intro(bool instant);
 void introPlus(short offset, bool instant, float tmp);
@@ -27,131 +31,147 @@ void loadingBar();
 void transition(short i, bool close, bool color);
 void fullTransition(bool reset, short l);
 
-// Prima del GameLoop:
+// MAIN MENU:
 
-void loadLevel(short level, short mW, short mH);
 void mainMenu();
+void resetVariables();
 
 void drawButton(short x, short y, string button);
-short checkInputButton(bool &click);
+short checkInputButton(bool& click);
+void drawRecords(float t);
 
-// GameLoop:
+void openGallery();
+void drawGallery(short& g, short P);
 
-void gameLoop();
+// GAMELOOP:
+
+void startGame();
 void nextFrame();
-bool levelProgress(short &progress);
-void mapInfo(short& mW, short& mH, short l);
 
+void loadLevel(short level, short mW, short mH);
+bool levelProgress(short &progress);
+
+void mapInfo(short& mW, short& mH, short l);
 void clearMap(short mW, short mH);
 
-// Azioni:
+void gameOver();
 
-short openMenu(short menu);
+// PLAYER E AZIONI:
 
 void playerActions(bool control, char input, short &b, short l);
 void pMovement(char movement);
-
-// Collisioni:
+void drawHat();
 
 void checkTile();
 bool checkColl();
 
-// Disegno:
+void fixObjPos();
+
+// DISEGNO OGGETTI:
 
 void drawMap(short w, short h, short l);
 void drawPerimeterMap(short x, short y);
 void drawMapObj(short map, short pSpawnX, short pSpawnY);
 
 void addTile(short x, short y, short w, short h, char tile);
-void drawWall();
+void drawTiles(short w, short h);
 
 void drawPlayer(char in, bool moving, short &b, short l);
 void playerEyes(char in, short x, short y, bool m, short &b, short l);
+void changeObjectsColors(short l);
 
+void drawUI(short progress, short tot, short level);
 void drawDebug(bool show);
-void randomColors(short l);
 
-// Boxes:
+// SCATOLE:
+
+void createBox(short x, short y);
 
 void drawBoxes(short w, short h, short l);
-void createBox(short x, short y);
-void drawTiles(short w, short h);
-
 void drawBoxDots(short x, short y, short i);
 
 bool checkBoxColl();
 bool canBoxMove();
-
 short checkPullBox(bool pull);
 
-// Lobby:
+// CUTSCENE:
 
-void gameLobby();
-void startGame();
-
-void openGallery();
-
-// UI:
-
-void UIinputReq(string button, string txt, short border);
-void drawUI(short progress, short tot, short level);
-
-// Altro:
-
-void addGallery(char in);
 void startCutscene(short n);
-bool eventCutscene(short time, Color& bg, Color &c, short& cx, short &cy, bool &l);
+bool eventCutscene(short time, Color& bg, Color &c, short& cx, short &cy, bool &l, float frame);
 void shakeScreen(bool s, bool c);
 
-void updChrono();
-void updTimer(short l, float countdown);
+// TIMER (chrono):
 
-void resetVariables();
-void drawRecords(float t);
+void updChrono();
+void updTimer(short &l, auto c, bool &nextLvl);
+
+
 
 // VARIABILI GLOBALI //
 
-// Per lo schermo e costanti:
+
+
+// SCHERMO:
 
 const int ScrCenterX = IMM2D_WIDTH / 2;
 const int ScrCenterY = IMM2D_HEIGHT / 2;
+const float dSCREEN = sqrt((IMM2D_WIDTH * IMM2D_WIDTH) + (IMM2D_HEIGHT * IMM2D_HEIGHT));
 
-const short lobbyX = 9, lobbyY = 9;
-short prevMapSzX = lobbyX, prevMapSzY = lobbyY;
+short shake = 0, shakeX = 0, shakeY = 0, shakeS = 0;
 
-const short movSpeed = 8;
-const short tileSz = 80;
+// COSTANTI:
 
-const short MAXEL = 8;
+const short PLAYERSPEED = 5;
+const short TILESIZE = 80;
+
+const short MAXOBJECTS = 8;
 const short LEVELS = 20;
-const short GALLERYIMG = 3;
-const short GALLERYMAX = 10;
-
-string txtFont = "Courier";
 
 const long double R = (393.0 / 13.0);
-const float dSCREEN = sqrt((IMM2D_WIDTH * IMM2D_WIDTH) + (IMM2D_HEIGHT * IMM2D_HEIGHT));
 const float FLOATSIZE = pow(2, (8 * sizeof(float)));
 
-// Intro:
+const short FPS = 30;
+const short FRAMETIME = floor(1000 / FPS);
+
+const short FINALTIMER = 60;
+
+// STARTUP:
 
 short colFade = 255;
-short frameRate = 30;
-short frameTime = floor(1000 / frameRate);
+bool gUnlocked = true;
+float records[2] = { FLOATSIZE, FLOATSIZE };
 
-// Movimenti Player:
+// MAPPA:
 
-short pFx = floor(lobbyX / 2), pFy = floor(lobbyY / 2), pFrame = 0;
+float objPos[2][MAXOBJECTS] = { 0 };
+char levelMap[15][11] = { 0 };
+short tilePos[2][MAXOBJECTS] = { 0 };
+short powerPos[2] = { 0 };
+
+short prevMapSzX = 9, prevMapSzY = 9;
+
+// PLAYER:
+
+short pAnimX = 0, pAnimY = 0, pFrame = 0;
 short movX = 0, movY = 0;
-short pMapX = pFx, pMapY = pFy;
+short pMapX = 0, pMapY = 0;
 
-short dir = -1;
+short pDir = -1;
 int eyeFrame = 0;
 
 short pOffX = 0, pOffY = 0;
-short lBoxes = 0;
 
-bool reset = false;
+short hat = 0;
+Image pHat = LoadImage("");
+
+bool buffer = false;
+bool control = false;
+bool pMoving = false;
+
+short face = false;
+bool playerDeath = false;
+
+// SCATOLE:
 
 bool canPull = false;
 bool pulling = false;
@@ -160,64 +180,46 @@ bool hasPulled = false;
 short uniqueDir = -1;
 char uniqueMove = ' ';
 
-short hat = 0;
-
-Image pHat = LoadImage("");
-
-// Boxes:
-
+short lBoxes = 0;
 bool bMoving = false;
 short box = -1;
 short pulledBox = -1;
 
-// UI:
-
-bool buffer = false, pMoving = false, control = false;
-float records[2] = { FLOATSIZE, FLOATSIZE };
-
-// Galleria:
-
-//string gallery[GALLERYIMG + GALLERYMAX] = { 0 };
-short imgs = 0;
-bool gUnlocked = false;
-
-// Chrono:
+// TIMER (chrono):
 
 auto tStart = steady_clock::now();
 auto tNow = steady_clock::now();
 long double programTimer = 0;
+double t1t = 0, t2t = 0;
 
 float timer = 0;
 float startTimer = 0;
 float lostTime = 0;
 float totTimer = FLOATSIZE;
 
-double t1t = 0, t2t = 0;
-
-// Cutscene:
-
-short shake = 0, shakeX = 0, shakeY = 0, shakeS = 0;
-
-// Colori:
+// COLORI:
 
 Color cObj = MakeColorHSB(180, (150 + rand() % 106), (75 + rand() % 26));
 Color cBg = MakeColor(41, 24, 41);
-
-Color cT = Black, cUI = White;
 Color cAnim = MakeColor(colFade, colFade, colFade);
 
 Color pColor = MakeColorHSB(324, 100, 75);
 Color pColor2 = MakeColorHSB(324, 100, 25);
 Color pColor3 = MakeColorHSB(324, 100, 175);
 
-Color cHat = MakeColor(26, 10, 23);
+// ALTRO:
 
-// MAPPE (MATRICI) //
+string txtFont = "Courier";
+bool reset = false;
 
-float objPos[2][MAXEL] = { 0 };
-char levelMap[20][20] = { 0 };
-short tilePos[2][MAXEL] = { 0 };
-short powerPos[2] = { 0 };
+short rif = 0;
+bool dev = false;
+
+
+
+// INIZIO PROGRAMMA //
+
+
 
 void run()
 {
@@ -242,8 +244,8 @@ void updChrono()
 
 void resetVariables()
 {
-	pFx = 250;
-	pFy = 20;
+	pAnimX = 250;
+	pAnimY = 20;
 	pMapX = 0;
 	pMapY = 0;
 	pFrame = 0;
@@ -253,6 +255,7 @@ void resetVariables()
 	eyeFrame = 0;
 	pOffX = 0;
 	pOffY = 0;
+	face = 0;
 
 	lBoxes = 0;
 	reset = false;
@@ -293,7 +296,7 @@ void intro(bool inst)
 	float x, y, dist = 50, rot = 315;
 	DrawString(ScrCenterX, 40, "Made with Immediate2D on", txtFont.c_str(), 50, cAnim, true);
 
-	float tmp = frameTime * 0.5 * !inst;
+	float tmp = FRAMETIME * 0.5 * !inst;
 
 	if (inst)
 	{
@@ -407,17 +410,16 @@ void loadingBar()
 
 void mainMenu()
 {
-	float tmp = totTimer;
+	double tmp = totTimer;
 	resetVariables();
 
 	bool loop = true;
 	float b = sqrt((IMM2D_HEIGHT * IMM2D_HEIGHT) + (IMM2D_WIDTH * IMM2D_WIDTH));
-	short rif = 0;
 
 	bool isClicking = false;
+	Color cHat = MakeColor(26, 10, 23);
 
 	Clear(cBg);
-
 	Image bg = LoadImage("menuBg.png");
 
 	DrawImage(0, 0, bg);
@@ -453,18 +455,35 @@ void mainMenu()
 			drawPlayer(-1, false, rif, -1);
 
 			if (hat < 0)
-				hat = 10;
+				hat = 19;
 
-			if (hat > 10)
+			if (hat > 19)
 				hat = 0;
 
-			if (hat != 0)
+			if (hat == 0)
+			{
+				drawPlayer(-1, false, rif, -1);
+			}
+
+			else
 			{
 				string nHat = "hat" + to_string(hat) + ".png";
 				pHat = LoadImage(nHat.c_str());
+
+				if (hat < 4 || (hat > 5 && hat < 14 && hat != 10) || (hat > 15 && hat < 19))
+				{
+					drawPlayer(-1, false, rif, -1);
+					drawHat();
+				}
+
+				else
+				{
+					drawHat();
+					drawPlayer(-1, false, rif, -1);
+				}
 			}
 
-			DrawImage(ScrCenterX + pFx - (3 * tileSz / 2), ScrCenterY + pFy - (3 * tileSz / 2), pHat);
+			DrawString(750, 600, (to_string(hat + 1) + " / 20").c_str(), txtFont.c_str(), 45, LightGray, true);
 			continue;
 		}
 
@@ -481,7 +500,7 @@ void mainMenu()
 
 		else if (o == 1)
 		{
-			loop = true;
+			loop = false;
 
 			drawButton(200, (350 + (150 * o)), "Gallery");
 
@@ -511,7 +530,6 @@ void mainMenu()
 			CloseWindow();
 		}
 
-
 		else
 		{
 			loop = true;
@@ -525,7 +543,10 @@ void drawButton(short x, short y, string b)
 	bType += "Button.png";
 
 	Image bImg = LoadImage(bType.c_str());
+
+	UseAntiAliasing();
 	DrawImage(x - 162, y - 66, bImg);
+	StopAntiAliasing();
 }
 
 void drawRecords(float t)
@@ -545,6 +566,8 @@ void drawRecords(float t)
 
 		if (records[b] < FLOATSIZE)
 		{
+			gUnlocked = true;
+
 			m = time - (100 * floor(time / 100)); 
 			time -= m;
 			time /= 100;
@@ -587,7 +610,7 @@ short checkInputButton(bool &click)
 
 	while (true)
 	{
-		Wait(frameTime);
+		Wait(FRAMETIME);
 		updChrono();
 
 		mX = MouseX();
@@ -669,11 +692,11 @@ void drawMapObj(short map, short pX, short pY)
 	pMapX = pX;
 	pMapY = pY;
 
-	pFx = 80 * (pMapX - 1);
-	pFy = 80 * (pMapY - 1);
+	pAnimX = 80 * (pMapX - 1);
+	pAnimY = 80 * (pMapY - 1);
 
-	objPos[0][MAXEL - 1] = pFx / (10.0 * movSpeed);
-	objPos[1][MAXEL - 1] = pFy / (10.0 * movSpeed);
+	objPos[0][MAXOBJECTS - 1] = pAnimX / (10.0 * PLAYERSPEED);
+	objPos[1][MAXOBJECTS - 1] = pAnimY / (10.0 * PLAYERSPEED);
 
 	lBoxes = 0;
 
@@ -1027,7 +1050,7 @@ void addTile(short x, short y, short w, short h, char tile)
 
 	if (tile != 'p')
 	{
-		if (tmp > 0 && tmp < (MAXEL + 1))
+		if (tmp > 0 && tmp < (MAXOBJECTS + 1))
 		{
 			tilePos[0][tmp - 1] = x;
 			tilePos[1][tmp - 1] = y;
@@ -1062,27 +1085,27 @@ void pMovement(char m)
 		{
 		case 'u':
 
-			dir = 90;
+			pDir = 90;
 			break;
 
 		case 'l':
 
-			dir = 180;
+			pDir = 180;
 			break;
 
 		case 'd':
 
-			dir = 270;
+			pDir = 270;
 			break;
 
 		case 'r':
 
-			dir = 0;
+			pDir = 0;
 			break;
 		}
 
-		movX = cos(Radians(dir));
-		movY = sin(Radians(dir));
+		movX = cos(Radians(pDir));
+		movY = sin(Radians(pDir));
 
 		if (checkColl())
 		{
@@ -1112,6 +1135,18 @@ bool checkColl()
 	}
 
 	return canMove;
+}
+
+void fixObjPos()
+{
+	for (short i = 0; i < MAXOBJECTS; i++)
+	{
+		short tmp = round(objPos[0][i]);
+		objPos[0][i] = tmp;
+
+		tmp = round(objPos[1][i]);
+		objPos[1][i] = tmp;
+	}
 }
 
 bool checkBoxColl()
@@ -1146,7 +1181,7 @@ bool canBoxMove()
 
 	else
 	{
-		for (int i = 0; i < MAXEL - 2; i++)
+		for (int i = 0; i < MAXOBJECTS - 2; i++)
 		{
 			if (tmp == '1')
 			{
@@ -1186,7 +1221,7 @@ short checkPullBox(bool pull)
 			tmpX = cos(Radians(pullDir));
 			tmpY = sin(Radians(pullDir));
 
-			for (short j = 0; j < MAXEL - 1; j++)
+			for (short j = 0; j < MAXOBJECTS - 1; j++)
 			{
 				if (pMapX + tmpX + 1 == objPos[0][j] && pMapY + tmpY + 1 == objPos[1][j])
 				{
@@ -1270,20 +1305,13 @@ void playerActions(bool c, char in, short &b, short l)
 			else
 			{
 				uniqueDir = -1;
-				dir += 180 * (!hasPulled);
-				dir = dir % 360;
+				pDir += 180 * (!hasPulled);
+				pDir = pDir % 360;
 
 				pulling = false;
 				hasPulled = true;
 
-				for (short i = 0; i < MAXEL; i++)
-				{
-					short tmp = floor(objPos[0][i]);
-					objPos[0][i] = tmp;
-
-					tmp = floor(objPos[1][i]);
-					objPos[1][i] = tmp;
-				}
+				fixObjPos();
 			}	
 
 			break;
@@ -1291,8 +1319,26 @@ void playerActions(bool c, char in, short &b, short l)
 		case 'r':
 		case 'R':
 
-			reset = true;
-			control = false;
+			if (l != 20)
+			{
+				reset = true;
+				control = false;
+				buffer = false;
+				pMoving = false;
+				bMoving = false;
+
+				movX = 0;
+				movY = 0;
+
+				pFrame = pFrame % PLAYERSPEED;
+			}
+
+			break;
+
+		case 'q':
+		case 'Q':
+
+			dev = !dev;
 			break;
 
 		default:
@@ -1301,25 +1347,25 @@ void playerActions(bool c, char in, short &b, short l)
 			break;
 		}
 
-		if (pFrame < movSpeed && pMoving)
+		if (pFrame < PLAYERSPEED && pMoving)
 		{	
-			pFx += (tileSz * movX) / movSpeed;
-			pFy += (tileSz * movY) / movSpeed;
+			pAnimX += (TILESIZE * movX) / PLAYERSPEED;
+			pAnimY += (TILESIZE * movY) / PLAYERSPEED;
 
 			if (!pulling)
 			{
-				objPos[0][box] += ((float)bMoving * movX / movSpeed);
-				objPos[1][box] += ((float)bMoving * movY / movSpeed);
+				objPos[0][box] += ((float)bMoving * movX / PLAYERSPEED);
+				objPos[1][box] += ((float)bMoving * movY / PLAYERSPEED);
 			}
 
 			else
 			{
-				objPos[0][pulledBox] += 1.0 * movX / movSpeed;
-				objPos[1][pulledBox] += 1.0 * movY / movSpeed;
+				objPos[0][pulledBox] += 1.0 * movX / PLAYERSPEED;
+				objPos[1][pulledBox] += 1.0 * movY / PLAYERSPEED;
 			}
 
-			objPos[0][MAXEL - 1] = pFx / (10.0 * movSpeed);
-			objPos[1][MAXEL - 1] = pFy / (10.0 * movSpeed);
+			objPos[0][MAXOBJECTS - 1] = pAnimX / (10.0 * PLAYERSPEED);
+			objPos[1][MAXOBJECTS - 1] = pAnimY / (10.0 * PLAYERSPEED);
 			
 		}
 
@@ -1332,7 +1378,8 @@ void playerActions(bool c, char in, short &b, short l)
 			movX = 0;
 			movY = 0;
 
-			pFrame = pFrame % movSpeed;
+			pFrame = pFrame % PLAYERSPEED;
+			fixObjPos();
 		}
 	}
 
@@ -1364,54 +1411,112 @@ void playerActions(bool c, char in, short &b, short l)
 		break;
 	}
 
-	drawPlayer(in, pMoving, b, l);
+	switch (hat)
+	{
+
+	case 0:
+
+		drawPlayer(in, pMoving, b, l);
+		break;
+
+	case 1:
+	case 2:
+	case 3:
+	case 6:
+	case 7:
+	case 8:
+	case 9:
+	case 11:
+	case 12:
+	case 13:
+	case 16:
+	case 17:
+	case 18:
+
+		drawPlayer(in, pMoving, b, l);
+		drawHat();
+		break;
+
+	default:
+
+		drawHat();
+		drawPlayer(in, pMoving, b, l);
+		break;
+	}
 }
 
 void drawPlayer(char dir, bool moving, short &b, short l)
 {
-	short x = ScrCenterX + pFx - (tileSz / 2) - pOffX;
-	short y = ScrCenterY + pFy - (tileSz / 2) - pOffY;
+	short x = ScrCenterX + pAnimX - (TILESIZE / 2) - pOffX;
+	short y = ScrCenterY + pAnimY - (TILESIZE / 2) - pOffY;
 
-	DrawRectangle(x, y, tileSz, tileSz, pColor, pColor3);
+	DrawRectangle(x, y, TILESIZE, TILESIZE, pColor, pColor3);
 	playerEyes(dir, x, y, moving, b, l);
 }
 
 void playerEyes(char in, short x, short y, bool m, short &b, short l)
 {
-	short eyeDir = (uniqueDir < 0) ? dir + (180 * pulling) : uniqueDir;
+	short eyeDir = (uniqueDir < 0) ? pDir + (180 * pulling) : uniqueDir;
 
 	short offx = 6 * cos(Radians(eyeDir));
 	short offy = 6 * sin(Radians(eyeDir));
 
-	short eyeX = x + (tileSz / 2.0), eyeY = y + (tileSz / 2.0);
-	bool angry = (l == 20) ? true : false;
+	short eyeX = x + (TILESIZE / 2.0), eyeY = y + (TILESIZE / 2.0);
 
-	offx = (dir < 0) ? 0 : offx;
-	offy = (dir < 0) ? 0 : offy;
+	face = (l == 20) ? 2 : face;
+	face = (playerDeath) ? 1 : face;
 
-	if (eyeFrame > b)
+	offx = (pDir < 0) ? 0 : offx;
+	offy = (pDir < 0) ? 0 : offy;
+
+
+	if (face == 1)
 	{
-		DrawLine(eyeX + offx - 28, eyeY + offy, eyeX + offx - 16, eyeY + offy, 7, pColor2);
-		DrawLine(eyeX + offx + 28, eyeY + offy, eyeX + offx + 16, eyeY + offy, 7, pColor2);
-
-		if (eyeFrame > b + 5)
-		{
-			b = (rand() % 51) + 50;
-			eyeFrame = 0;
-		}
+		DrawCircle(eyeX - 22, eyeY, 8, pColor2);
+		DrawCircle(eyeX + 22, eyeY, 8, pColor2);
+		DrawLine(eyeX, eyeY - 20, eyeX - 31, eyeY - 5, 9, pColor);
+		DrawLine(eyeX, eyeY - 20, eyeX + 31, eyeY - 5, 9, pColor);
 	}
 
 	else
 	{
-		DrawCircle(eyeX + offx - 22, eyeY + offy, 8, pColor2);
-		DrawCircle(eyeX + offx + 22, eyeY + offy, 8, pColor2);
-
-		if (angry)
+		if (eyeFrame > b)
 		{
-			DrawLine(eyeX + offx, eyeY + offy + 14, eyeX + offx - 27, eyeY + offy - 13, 9, pColor);
-			DrawLine(eyeX + offx, eyeY + offy + 14, eyeX + offx + 27, eyeY + offy - 13, 9, pColor);
+			DrawLine(eyeX + offx - 28, eyeY + offy, eyeX + offx - 16, eyeY + offy, 7, pColor2);
+			DrawLine(eyeX + offx + 28, eyeY + offy, eyeX + offx + 16, eyeY + offy, 7, pColor2);
+
+			if (eyeFrame > b + 5)
+			{
+				b = (rand() % 51) + 50;
+				eyeFrame = 0;
+			}
+		}
+
+		else if (face == 2)
+		{
+			DrawCircle(eyeX + offx - 22, eyeY + offy, 8, pColor2);
+			DrawCircle(eyeX + offx + 22, eyeY + offy, 8, pColor2);
+
+			if (face == 2)
+			{
+				DrawLine(eyeX + offx, eyeY + offy + 14, eyeX + offx - 27, eyeY + offy - 13, 9, pColor);
+				DrawLine(eyeX + offx, eyeY + offy + 14, eyeX + offx + 27, eyeY + offy - 13, 9, pColor);
+			}
+		}
+
+		else
+		{
+			DrawCircle(eyeX + offx - 22, eyeY + offy, 8, pColor2);
+			DrawCircle(eyeX + offx + 22, eyeY + offy, 8, pColor2);
 		}
 	}
+}
+
+void drawHat()
+{
+	UseAntiAliasing();
+	DrawImage(ScrCenterX + pAnimX - (3 * TILESIZE / 2) - pOffX + 4, ScrCenterY + pAnimY - (3 * TILESIZE / 2) - pOffY + 3, pHat);
+	StopAntiAliasing();
 }
 
 void checkTile()
@@ -1433,24 +1538,9 @@ void checkTile()
 	}
 }
 
-void UIinputReq(string button, string txt, short b)
-{
-	DrawRectangle(b, IMM2D_HEIGHT - b, IMM2D_WIDTH - (2 * b), (0.75 * b), cUI);
-	DrawRectangle(b + (0.1 * b), IMM2D_HEIGHT - b + (0.1 * b), (0.55 * b), (0.55 * b), 0U, White);
-
-	DrawString(b + (0.025 * b), IMM2D_HEIGHT - b, button.c_str(), txtFont.c_str(), (b / 2), White);
-	DrawString((1.7 * b), IMM2D_HEIGHT - (0.8 * b), txt.c_str(), txtFont.c_str(), (b / 6), White);
-}
-
-short openMenu(short m)
-{
-	control = false;
-	return m;
-}
-
 void startGame()
 {
-	short l = 20;
+	short l = 1;
 	short mW = 0, mH = 0;
 
 	bool tmpR = false;
@@ -1460,14 +1550,21 @@ void startGame()
 	short blinkWait = 70;
 	startTimer = programTimer;
 
-	float countdown = 0;
+	auto countdown = steady_clock::now();
 
 	while (true)
 	{
 		nextLvl = false;
 		short progress = 0;
 
-		if (l != 200)
+		if (endGame)
+		{
+			l = 1;
+			endGame = false;
+			break;
+		}
+
+		if (l != 20)
 		{
 			totTimer = timer;
 			fullTransition(tmpR, l);
@@ -1476,25 +1573,21 @@ void startGame()
 		else
 		{
 			startCutscene(1);
-			randomColors(l);
-		}
-
-		if (endGame)
-		{
-			l = 1;
-			endGame = false;
-			break;
+			changeObjectsColors(l);
 		}
 		
 		mapInfo(mW, mH, l);
 		loadLevel(l, mW, mH);
+
 		control = true;
+		face = 0;
 
-		countdown = programTimer;
-
+		ClearInputBuffer();
+		countdown = steady_clock::now();
+	
 		while (!nextLvl)
 		{
-			char Input = LastKey();
+			char Input = LastBufferedKey();
 
 			pFrame += pMoving;
 			eyeFrame++;
@@ -1502,37 +1595,34 @@ void startGame()
 			drawMap(mW, mH, l);
 			playerActions(control, Input, blinkWait, l);
 
-			if (hat != 0)
-			{
-				DrawImage(ScrCenterX + pFx - (3 * tileSz / 2) - pOffX, ScrCenterY + pFy - (3 * tileSz / 2) - pOffY, pHat);
-			}
-
 			if (reset)
 			{
 				nextLvl = true;
+				lostTime--;
 				continue;
 			}
 
 			nextLvl = levelProgress(progress);
 			drawUI(progress, lBoxes, l);
 
-			// addGallery(Input);
+			drawDebug(dev);
 
-			drawDebug(0);
-
-			if (Input == 'l' || Input == 'L') // DA RIMUOVERE
+			if ((Input == 'l' || Input == 'L') && dev)
 			{
 				nextLvl = true;
 			}
 
 			if (nextLvl)
 			{
+				if(l == 20)
+					totTimer += FINALTIMER - timer;
+
 				control = false;
 				Wait(1000);
 				updChrono();
 			}
 			
-			updTimer(l, countdown);
+			updTimer(l, countdown, nextLvl);
 			nextFrame();
 		}
 
@@ -1554,7 +1644,6 @@ void startGame()
 		clearMap(mW, mH);
 	}
 
-	totTimer += 60.0 - timer;
 	mainMenu();
 }
 
@@ -1584,14 +1673,18 @@ void clearMap(short mW, short mH)
 
 void nextFrame()
 {
-	Wait(frameTime);
+	Wait(FRAMETIME);
 	updChrono();
 
 	Clear(cBg);
 }
 
-void updTimer(short l, float countdown)
+void updTimer(short &l, auto countdown, bool &nextLvl)
 {
+	auto t = steady_clock::now();
+	auto delta = duration<double>(t - countdown);
+	float c = static_cast<float>(delta.count());
+
 	if (l != 20)
 	{
 		timer = 1 + programTimer - startTimer - lostTime;
@@ -1599,9 +1692,129 @@ void updTimer(short l, float countdown)
 
 	else
 	{
-		timer = 60.0 - programTimer + countdown;
+		timer = FINALTIMER - c;
 		shakeScreen(false, false);
+
+		if (timer < 0)
+		{
+			gameOver();
+			playerDeath = false;
+
+			l--;
+			nextLvl = true;
+		}
 	}
+}
+
+void gameOver()
+{
+	playerDeath = true;
+	totTimer += FINALTIMER;
+	short alpha = 0;
+
+	while (alpha <= 255)
+	{
+		Color c = MakeColor(0, 0, 0, alpha);
+		DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c);
+		Wait(FRAMETIME);
+		alpha += 5;
+	}
+	
+	face = 1;
+	control = false;
+
+	short c = 0;
+
+	pAnimX = 480;
+	pAnimY = 320;
+
+	while (alpha > 0)
+	{
+		alpha -= 15;
+		Clear();
+
+		if (hat == 0)
+		{
+			drawPlayer(-1, pMoving, rif, 20);
+		}
+
+		else if (hat < 4 || (hat > 5 && hat < 14 && hat != 10) || (hat > 15 && hat < 19))
+		{
+			drawPlayer(-1, false, rif, -1);
+			drawHat();
+		}
+
+		else
+		{
+			drawHat();
+			drawPlayer(-1, pMoving, rif, 20);
+		}
+
+		Color c = MakeColor(0, 0, 0, alpha);
+		DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c);
+
+		Wait(FRAMETIME);
+	}
+	
+	if (hat == 0)
+	{
+		drawPlayer(-1, pMoving, rif, 20);
+	}
+
+	else if (hat < 4 || (hat > 5 && hat < 14 && hat != 10) || (hat > 15 && hat < 19))
+	{
+		drawPlayer(-1, false, rif, -1);
+		drawHat();
+	}
+
+	else
+	{
+		drawHat();
+		drawPlayer(-1, pMoving, rif, 20);
+	}
+
+	Wait(500);
+
+	while(c < 250)
+	{
+		c += 5;
+		Color g = MakeColor(c, c, c);
+
+		DrawString(ScrCenterX, 20, "GAME OVER", txtFont.c_str(), 70, g, true);
+		Wait(FRAMETIME);
+	}
+
+	c = 0;
+
+	while (c < 250)
+	{
+		c += 5;
+		Color g = MakeColor(c, c, c);
+
+		DrawString(ScrCenterX, 630, "Press Space to continue", txtFont.c_str(), 60, g, true);
+		Wait(FRAMETIME);
+	}
+
+	ClearInputBuffer();
+
+	while (LastBufferedKey() != ' ')
+	{
+		Wait(FRAMETIME);
+	}
+
+	alpha = 0;
+
+	while (alpha <= 255)
+	{
+		Color c = MakeColor(0, 0, 0, alpha);
+		DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c);
+		Wait(FRAMETIME);
+		alpha += 5;
+	}
+
+	face = 0;
+	timer = FINALTIMER;
+	updChrono();
 }
 
 void mapInfo(short &mW, short &mH, short l)
@@ -1709,7 +1922,7 @@ bool levelProgress(short &progress)
 		}
 	}
 
-	if (tilePos[0][MAXEL - 1] == pMapX && tilePos[1][MAXEL - 1] == pMapY && !buffer)
+	if (tilePos[0][MAXOBJECTS - 1] == pMapX && tilePos[1][MAXOBJECTS - 1] == pMapY && !buffer)
 	{
 		progress++;
 	}
@@ -1720,7 +1933,7 @@ bool levelProgress(short &progress)
 
 void drawUI(short p, short tot, short lvl)
 {	
-	short pos = (pFy < 160) ? (160 - pFy) : 0;
+	short pos = (pAnimY < 160) ? (160 - pAnimY) : 0;
 	string levelNames[LEVELS] =
 	{
 		"Welcome",
@@ -1838,7 +2051,7 @@ void transition(short i, bool c, bool color)
 		DrawCircle(ScrCenterX, ScrCenterY, i, cBg);
 	}
 	
-	Wait(frameTime);
+	Wait(FRAMETIME);
 	updChrono();
 }
 
@@ -1848,11 +2061,7 @@ void fullTransition(bool reset, short l)
 	auto second = 1s;
 
 	auto tmpS = steady_clock::now();
-
-	float n = sqrt((IMM2D_HEIGHT * IMM2D_HEIGHT) + (IMM2D_WIDTH * IMM2D_WIDTH));
-
-	short border = floor(n);
-	short trSize = floor(n);
+	short border = floor(dSCREEN);
 
 	if (!reset)
 	{
@@ -1868,14 +2077,14 @@ void fullTransition(bool reset, short l)
 		auto tmp = duration<double>(tmpE - tmpS);
 		t1t = static_cast<double>(tmp.count());
 
-		Clear(cT);
-		randomColors(l);
+		Clear(Black);
+		changeObjectsColors(l);
 
 		Wait(500);
 
 		auto tmp2 = steady_clock::now();
 
-		while (border < (n / 2.0))
+		while (border < (dSCREEN / 2.0))
 		{
 			border += 50;
 			transition(border, false, true);
@@ -1886,11 +2095,11 @@ void fullTransition(bool reset, short l)
 		t2t = static_cast<double>(j.count());
 		
 
-		border = floor(n);
-		trSize = floor(n);
+		//border = floor();
+		//trSize = floor(n);
 	}
 
-	dir = -1;
+	pDir = -1;
 	control = true;
 
 	canPull = false;
@@ -1909,23 +2118,88 @@ void fullTransition(bool reset, short l)
 
 void openGallery()
 {
+	ClearInputBuffer();
 
+	const short PAGES = 20;
+	short galleryPage = 0;
+	bool mouseClick = false, changePage = false, exit = false;
+
+	drawGallery(galleryPage, PAGES);
+
+	while (!exit)
+	{
+		while (!changePage)
+		{
+			Wait(FRAMETIME);
+			updChrono();
+
+			short mX = MouseX(), mY = MouseY();
+			char c = LastBufferedKey();
+
+			if (c == Esc)
+			{
+				changePage = true;
+				exit = true;
+				continue;
+			}
+
+			if ((mX >= 10 && mX <= 110) || (mX >= IMM2D_WIDTH - 110 && mX <= IMM2D_WIDTH - 10))
+				if (mY >= ScrCenterY - 25 && mY <= ScrCenterY + 25)
+					if (LeftMousePressed())
+					{
+						if (!mouseClick)
+						{
+							galleryPage += (mX < 500) ? -1 : 1;
+
+							mouseClick = true;
+							changePage = true;
+						}
+					}
+
+					else
+					{
+						mouseClick = false;
+					}
+		}
+
+		changePage = false;
+		drawGallery(galleryPage, PAGES);
+	}
+
+	Clear();
+	mainMenu();
 }
 
-/*void addGallery(char in)
+void drawGallery(short &g, short P)
 {
-	short pos = imgs + GALLERYIMG;
+	short imgBorder = 10;
+	DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, DarkGray);
 
-	if (imgs < GALLERYMAX)
-	{
-		SaveImage(pos);
+	DrawCircle(60, ScrCenterY, 50, LightGray);
+	DrawCircle(IMM2D_WIDTH - 60, ScrCenterY, 50, LightGray);
 
-		gallery[pos] = "image_" + to_string(pos) + ".png";
-		imgs++;
-	}
-}*/
+	DrawString(60, ScrCenterY - 50, "<", "Arial", 65, White, true);
+	DrawString(IMM2D_WIDTH - 60, ScrCenterY - 50, ">", "Arial", 65, White, true);
 
-void randomColors(short l)
+	if (g < 0)
+		g = P - 1;
+
+	if (g > (P - 1))
+		g = 0;
+
+	string imm = "gallery" + to_string(g + 1) + ".png";
+	Image gImg = LoadImage(imm.c_str());
+
+	short offX = (IMM2D_WIDTH - ImageWidth(gImg)) / 2.0;
+	short offY = (IMM2D_HEIGHT - ImageHeight(gImg)) / 2.0;
+
+	DrawRectangle(offX - imgBorder, offY - imgBorder, ImageWidth(gImg) + (2 * imgBorder), ImageHeight(gImg) + (2 * imgBorder), Black);
+	DrawImage(offX, offY, gImg);
+
+	DrawString(0, 0, to_string(g).c_str(), "Arial", 50, White);
+}
+
+void changeObjectsColors(short l)
 {
 	short objHue = rand() % 360;
 	bool objS = false, objB = false;
@@ -2062,18 +2336,18 @@ void loadLevel(short l, short mW, short mH)
 
 void drawMap(short w, short h, short l)
 {
-	pOffX = tileSz * w / 2.0;
-	pOffY = tileSz * h / 2.0;
+	pOffX = TILESIZE * w / 2.0;
+	pOffY = TILESIZE * h / 2.0;
 
-	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, tileSz * w, tileSz, cObj);
-	DrawRectangle(ScrCenterX - pOffX, ScrCenterY + pOffY - tileSz, tileSz * w, tileSz, cObj);
-	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, tileSz, tileSz * h, cObj);
-	DrawRectangle(ScrCenterX + pOffX - tileSz, ScrCenterY - pOffY, tileSz, tileSz * h, cObj);
+	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, TILESIZE * w, TILESIZE, cObj);
+	DrawRectangle(ScrCenterX - pOffX, ScrCenterY + pOffY - TILESIZE, TILESIZE * w, TILESIZE, cObj);
+	DrawRectangle(ScrCenterX - pOffX, ScrCenterY - pOffY, TILESIZE, TILESIZE * h, cObj);
+	DrawRectangle(ScrCenterX + pOffX - TILESIZE, ScrCenterY - pOffY, TILESIZE, TILESIZE * h, cObj);
 
 	drawTiles(w, h);
 
-	pOffY -= (1.5 * tileSz);
-	pOffX -= (1.5 * tileSz);
+	pOffY -= (1.5 * TILESIZE);
+	pOffX -= (1.5 * TILESIZE);
 
 	drawBoxes(w, h, l);
 }
@@ -2082,21 +2356,21 @@ void drawBoxes(short w, short h, short l)
 {
 	for (int i = 0; i < lBoxes; i++)
 	{
-		short x = ScrCenterX - (tileSz * w / 2.0) + (tileSz * objPos[0][i]) - (tileSz);
-		short y = ScrCenterY - (tileSz * h / 2.0) + (tileSz * objPos[1][i]) - (tileSz);
+		short x = ScrCenterX - (TILESIZE * w / 2.0) + (TILESIZE * objPos[0][i]) - (TILESIZE);
+		short y = ScrCenterY - (TILESIZE * h / 2.0) + (TILESIZE * objPos[1][i]) - (TILESIZE);
 
 		Color cBox = (l != 20) ? MakeColorHSB((45 * i), 255, 255) : Black;
 		Color cBoxOut = (l != 20) ? MakeColorHSB((45 * i), 255, 55) : White;
 
-		DrawRectangle(x, y, tileSz, tileSz, cBox, cBoxOut);
+		DrawRectangle(x, y, TILESIZE, TILESIZE, cBox, cBoxOut);
 		drawBoxDots(x, y, i);
 	}
 }
 
 void drawBoxDots(short x, short y, short i)
 {
-	short off = tileSz * 0.25, r = tileSz * 0.1;
-	short newX = x + (tileSz * 0.5), newY = y + (tileSz * 0.5);
+	short off = TILESIZE * 0.25, r = TILESIZE * 0.1;
+	short newX = x + (TILESIZE * 0.5), newY = y + (TILESIZE * 0.5);
 
 	float offX, offY;
 
@@ -2165,7 +2439,6 @@ void drawTiles(short w, short h)
 	string txt = "";
 	bool tileSpecial = false;
 	short tmp = 0;
-	Image objImg = LoadImage("test.png");
 
 	for (int i = 1; i < (w - 1); i++)
 	{
@@ -2175,7 +2448,7 @@ void drawTiles(short w, short h)
 			{
 			case '1':
 
-				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, cObj);
+				DrawRectangle(ScrCenterX - pOffX + (i * TILESIZE), ScrCenterY - pOffY + (j * TILESIZE), TILESIZE, TILESIZE, cObj);
 				break;
 			
 			case 'a':
@@ -2208,13 +2481,17 @@ void drawTiles(short w, short h)
 				else
 					tileSpecial = false;
 					
-				DrawRectangle(ScrCenterX - pOffX + (i * tileSz), ScrCenterY - pOffY + (j * tileSz), tileSz, tileSz, 0U, White);
-				DrawString(ScrCenterX - pOffX + (i * tileSz) + (0.5 * tileSz), ScrCenterY - pOffY + (j * tileSz) - (0.1 * tileSz) + (0.3 * tileSz * tileSpecial), txt.c_str(), txtFont.c_str(), (0.8 * tileSz) * (0.5 + (0.5 * !tileSpecial)), White, true);
+				DrawRectangle(ScrCenterX - pOffX + (i * TILESIZE), ScrCenterY - pOffY + (j * TILESIZE), TILESIZE, TILESIZE, 0U, White);
+				DrawString(ScrCenterX - pOffX + (i * TILESIZE) + (0.5 * TILESIZE), ScrCenterY - pOffY + (j * TILESIZE) - (0.1 * TILESIZE) + (0.3 * TILESIZE * tileSpecial), txt.c_str(), txtFont.c_str(), (0.8 * TILESIZE) * (0.5 + (0.5 * !tileSpecial)), White, true);
 				break;
 
 			case 'p':
 
-				DrawImage(ScrCenterX - pOffX + (powerPos[0] * tileSz), ScrCenterY - pOffY + (powerPos[1] * tileSz), objImg);
+				DrawCircle(ScrCenterX - pOffX + (powerPos[0] * TILESIZE) + (TILESIZE / 2.0), ScrCenterY - pOffY + (powerPos[1] * TILESIZE) + (TILESIZE / 2.0), 35, Black, White);
+				DrawRectangle(ScrCenterX - pOffX + (powerPos[0] * TILESIZE) + (TILESIZE / 4.0), ScrCenterY - pOffY + (powerPos[1] * TILESIZE) + (TILESIZE / 4.0), TILESIZE / 2, TILESIZE / 2, White);
+
+				DrawCircle(ScrCenterX - pOffX + (powerPos[0] * TILESIZE) + (TILESIZE / 2.0) - 13, ScrCenterY - pOffY + (powerPos[1] * TILESIZE) + (TILESIZE / 2.0), 4, Black);
+				DrawCircle(ScrCenterX - pOffX + (powerPos[0] * TILESIZE) + (TILESIZE / 2.0) + 13, ScrCenterY - pOffY + (powerPos[1] * TILESIZE) + (TILESIZE / 2.0), 4, Black);
 				break;
 			}
 		}
@@ -2240,6 +2517,7 @@ void startCutscene(short n)
 	float tmp = 0;
 	long double tT = 0, r = 0, loopTime = 0;
 	short win = -591;
+	short credits = 0;
 
 	Image g = LoadImage("cutscene.gif");
 
@@ -2247,6 +2525,9 @@ void startCutscene(short n)
 	auto cutClockS = steady_clock::now();
 
 	short b = floor(dSCREEN);
+	short a = 0;
+
+	string cr = "A recreation of\nPatrick's Parabox\n\nDedicated to:\n\nPatrick Traynor\nMy teacher\nMy classmates\nand you <3\n\nProject realized with\nthe help of:\n\nVisual Studio\nimmediate2d\nFlipaClip\n\n\n\n\n\nThank you so much for playing,\nthis was a very fun project\nto make <3";
 
 	switch (n)
 	{
@@ -2304,20 +2585,20 @@ void startCutscene(short n)
 			auto delta = duration_cast<seconds>(cutClockE - cutClockS);
 			tEvent = static_cast<double>(delta.count());
 
-			drawUI = eventCutscene(tEvent, bg, cU, cx, cy, loopCutscene);
+			drawUI = eventCutscene(tEvent, bg, cU, cx, cy, loopCutscene, wF);
 
 			DrawImage((x + cx + shakeX), (cy + shakeY), g);
 			DrawRectangle(0, 650, 100, 100, cU);
 
 			if (drawUI)
 			{
-				DrawRectangle(0, 0, IMM2D_WIDTH, UIsize, cT);
-				DrawRectangle(0, IMM2D_HEIGHT - UIsize, IMM2D_WIDTH, UIsize, cT);
+				DrawRectangle(0, 0, IMM2D_WIDTH, UIsize, Black);
+				DrawRectangle(0, IMM2D_HEIGHT - UIsize, IMM2D_WIDTH, UIsize, Black);
 			}
 
 			else
 			{
-				DrawRectangle(0, IMM2D_HEIGHT - UIsize, 50, UIsize, cT);
+				DrawRectangle(0, IMM2D_HEIGHT - UIsize, 50, UIsize, Black);
 			}
 
 			Wait(wF);
@@ -2348,46 +2629,93 @@ void startCutscene(short n)
 			DrawRectangle(win, 200, 700, 350, Black);
 			DrawString(win + 350, 200, "GG!", txtFont.c_str(), 200, White, true);
 
-			Wait(frameTime);
+			Wait(FRAMETIME);
 			updChrono();
 		}
 
 		Wait(1000);
+
+		while (credits < 2000)
+		{
+			Clear(White);
+
+			DrawRectangle(win, 200 - credits, 700, 350, Black);
+			DrawString(win + 350, 200 - credits, "GG!", txtFont.c_str(), 200, White, true);
+			DrawString(ScrCenterX, IMM2D_HEIGHT - credits, cr.c_str(), txtFont.c_str(), 50, Black, true);
+
+			DrawRectangle(100, IMM2D_HEIGHT - credits + 25, 100, 100, 0U, Black);
+			DrawRectangle(800, IMM2D_HEIGHT - credits + 25, 100, 100, 0U, Black);
+			DrawCircle(125, IMM2D_HEIGHT - credits + 75, 10, Black);
+			DrawCircle(175, IMM2D_HEIGHT - credits + 75, 10, Black);
+			DrawCircle(825, IMM2D_HEIGHT - credits + 75, 10, Black);
+			DrawCircle(870, IMM2D_HEIGHT - credits + 75, 10, Black);
+
+			Wait(FRAMETIME);
+			credits += 5;
+		}
+
+		Wait(2000);
+
+		while (a < 255)
+		{
+			Clear(White);
+
+			Color c = MakeColor(0, 0, 0, a);
+			a += 5;
+
+			DrawString(ScrCenterX, IMM2D_HEIGHT - credits + 5, cr.c_str(), txtFont.c_str(), 50, Black, true);
+			DrawRectangle(0, 0, IMM2D_WIDTH, IMM2D_HEIGHT, c);
+
+			Wait(FRAMETIME);
+		}
+
+		Clear();
+		Wait(1000);
+		updChrono();
+
 		break;
 	}
 }
 
-bool eventCutscene(short time, Color& bg, Color &c, short& cx, short &cy, bool &l)
+bool eventCutscene(short time, Color& bg, Color &c, short& cx, short &cy, bool &l, float frame)
 {
 	bool b = false;
-	double t = time;
+	float f = (time * 13.0);
 
-	if (t >= 25)
+	if (f >= 350)
 	{
 		l = false;
+		return false;
 	}
 
-	else if (t >= 13.3)
+	else if (f >= 286)
+	{
+		cx = 0;
+		cy = 0;
+		return false;
+	}
+
+	else if (f >= 169.3)
 	{
 		cx = -250;
 		cy = -100;
 		return false;
 	}
 
-	else if (t >= 9)
+	else if (f >= 112)
 	{
 		bg = Black;
 		return false;
 	}
 
-	else if (t >= 6.25)
+	else if (f >= 80)
 	{
 		c = 0U;
 	}
 
-	else if (t >= 3 && t <= 5.5)
+	else if (f >= 39 && f <= 71)
 	{
-		b = (t <= 4.25) ? true : false;
+		b = (f <= 55) ? true : false;
 		shakeScreen(b, true);
 	}
 
@@ -2415,13 +2743,13 @@ void drawDebug(bool show)
 	{
 		string debug;
 		debug = "Pos: " + to_string(pMapX) + ", " + to_string(pMapY) + "\nTile: " + to_string((char)levelMap[pMapX][pMapY]);
-		for (int i = 0; i < MAXEL; i++)
+		for (int i = 0; i < MAXOBJECTS; i++)
 		{
 			debug += "\nBox" + to_string(i + 1) + ": " + to_string(objPos[0][i]) + ", " + to_string(objPos[1][i]);
 			debug += "\nTile" + to_string(i + 1) + ": " + to_string(tilePos[0][i]) + ", " + to_string(tilePos[1][i]);
 		}
 		
-		debug += "\npL: " + to_string(pFx) + ", " + to_string(pFy);
+		debug += "\npL: " + to_string(pAnimX) + ", " + to_string(pAnimY);
 		debug += "\n" + to_string(canPull) + to_string(pulling) + to_string(pulledBox) + " " + to_string(uniqueDir);
 		debug += "\n" + to_string(programTimer) + " " + to_string(lostTime);
 
